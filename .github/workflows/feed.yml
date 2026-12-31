@@ -1,0 +1,44 @@
+name: Add LiveContainer feed to an existing release
+"on":
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        type: string
+        required: true
+permissions:
+  contents: write
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    if: github.event.repository.private && github.ref_name == github.event.repository.default_branch
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the existing IPA and attach only missing files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^(v[0-9]+[.][0-9]+[.][0-9]+|build-[0-9]+-[0-9]+)$ ]]
+          src="$RUNNER_TEMP/release"
+          dest="$RUNNER_TEMP/feed"
+          date=$(gh release view "$TAG" --json publishedAt --jq .publishedAt)
+          gh release download "$TAG" --dir "$src" --pattern 'Axiom.ipa*' --pattern apps.json --pattern icon.png
+          python3 Tools/distribute.py "$src/Axiom.ipa" "$src/Axiom.ipa.sha256" "$TAG" "$dest" \
+            --repository "$GITHUB_REPOSITORY" --date "$date"
+          for file in icon.png apps.json; do
+            if [[ -f "$src/$file" ]]; then
+              cmp "$src/$file" "$dest/$file"
+            else
+              gh release upload "$TAG" "$dest/$file"
+            fi
+          done
+          gh release download "$TAG" --dir "$RUNNER_TEMP/check" --pattern apps.json --pattern icon.png
+          for file in icon.png apps.json; do
+            cmp "$RUNNER_TEMP/check/$file" "$dest/$file"
+          done

@@ -79,7 +79,9 @@ jobs:
             tag="$REF_NAME"
           fi
           shasum -a 256 Axiom.ipa > Axiom.ipa.sha256
-          gh release create "$tag" Axiom.ipa Axiom.ipa.sha256 \
+          python3 "$GITHUB_WORKSPACE/Tools/distribute.py" Axiom.ipa Axiom.ipa.sha256 \
+            "$tag" "$RUNNER_TEMP/github-feed" --repository "$GITHUB_REPOSITORY"
+          gh release create "$tag" Axiom.ipa Axiom.ipa.sha256 github-feed/apps.json github-feed/icon.png \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Axiom $tag" \
             --notes "Unsigned ARM64 build for iOS 17+. Import Axiom.ipa into your compatible setup. Built from $GITHUB_SHA."

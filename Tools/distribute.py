@@ -1,4 +1,4 @@
-"""Prepare the four release assets for the separate LiveContainer repository.
+"""Prepare the four release assets for the game repository or its LiveContainer mirror.
 
 Only --publish uploads files. Tag-specific URLs keep older cached manifests
 paired with the correct binary when a new release becomes latest.
@@ -14,11 +14,14 @@ import shutil
 import subprocess
 import zipfile
 
-REPO = "darknessest/axiom-ipa"
-HOME = "https://github.com/" + REPO
+MIRROR = "darknessest/axiom-ipa"
+SOURCE = "darknessest/axiom-2d"
 
 
-def prepare(ipa, checksum, tag, date, dest):
+def prepare(ipa, checksum, tag, date, dest, repo=MIRROR):
+    if repo not in (SOURCE, MIRROR):
+        raise ValueError("Unexpected release repository")
+    home = "https://github.com/" + repo
     if not re.fullmatch(r'v\d+\.\d+\.\d+|build-\d+-\d+', tag):
         raise ValueError("Invalid release tag")
     digest = hashlib.sha256(ipa.read_bytes()).hexdigest()
@@ -33,7 +36,7 @@ def prepare(ipa, checksum, tag, date, dest):
     version = info["CFBundleShortVersionString"]
     if tag.startswith("v") and tag[1:] != version:
         raise ValueError("Tag and bundle version differ")
-    base = f"{HOME}/releases/download/{tag}/"
+    base = f"{home}/releases/download/{tag}/"
     release = dict(version=version, buildVersion=str(info["CFBundleVersion"]), date=date,
                    size=ipa.stat().st_size, minOSVersion=info["MinimumOSVersion"],
                    downloadURL=base+"Axiom.ipa", sha256=digest,
@@ -43,7 +46,7 @@ def prepare(ipa, checksum, tag, date, dest):
                localizedDescription="Explore 36 miniature chambers. Change one law of the world to find a way out.",
                iconURL=base+"icon.png", tintColor="54F3DC", versions=[release],
                version=version, versionDate=date, size=release["size"], downloadURL=release["downloadURL"])
-    source = dict(name="Axiom", identifier="games.axiom.source", website=HOME,
+    source = dict(name="Axiom", identifier="games.axiom.source", website=home,
                   iconURL=app["iconURL"], tintColor=app["tintColor"], apps=[app], news=[])
     dest.mkdir(parents=True,exist_ok=True)
     shutil.copyfile(ipa,dest/"Axiom.ipa")
@@ -60,16 +63,21 @@ def main():
     parser.add_argument("tag")
     parser.add_argument("dest",type=Path)
     parser.add_argument("--date",default=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
-    parser.add_argument("--publish",action="store_true")
+    parser.add_argument("--repository", choices=(SOURCE, MIRROR), default=MIRROR,
+                        help="Use this GitHub repository for every URL in the feed")
+    parser.add_argument("--publish",action="store_true",help="Create a release on the mirror only")
     args = parser.parse_args()
-    files = prepare(args.ipa,args.checksum,args.tag,args.date,args.dest)
+    if args.publish and args.repository != MIRROR:
+        parser.error("The game repository publishes its own release")
+    home = "https://github.com/" + args.repository
+    files = prepare(args.ipa,args.checksum,args.tag,args.date,args.dest,args.repository)
     if args.publish:
-        subprocess.run(["gh","release","create",args.tag,*files,"--repo",REPO,
+        subprocess.run(["gh","release","create",args.tag,*files,"--repo",MIRROR,
                         "--title","Axiom "+args.tag,"--notes",
                         "Unsigned iOS build. Download Axiom.ipa in Safari and select it with + in LiveContainer. "
                         "For public releases, add this source in LiveContainer’s Sources manager.\n\n"
-                        +HOME+"/releases/latest/download/apps.json"],check=True)
-    print(HOME+"/releases/latest/download/apps.json")
+                        +home+"/releases/latest/download/apps.json"],check=True)
+    print(home+"/releases/latest/download/apps.json")
 
 
 if __name__=="__main__":

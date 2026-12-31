@@ -30,6 +30,10 @@ In Outer Circuit, turn on Edge Loop. Tapping the opposite side should leave the 
 
 The private release has a [stable Safari download](https://github.com/darknessest/axiom-2d/releases/latest/download/Axiom.ipa). Use the same signed-in browser for each download. A source manager fetching a URL on its own cannot use the browser’s private GitHub session.
 
+Each private release from v0.8.0 includes `apps.json` and `icon.png`. The [latest GitHub manifest](https://github.com/darknessest/axiom-2d/releases/latest/download/apps.json) points at the matching tagged IPA and icon. A private GitHub manifest requires authentication, so use Safari for the private download. Never embed a GitHub access token in a feed URL.
+
+For an existing release missing its feed, run **Actions → Add LiveContainer feed to an existing release** on main with the release tag. The manual Linux job checks the existing IPA, fills in missing files, and verifies both downloads. It never replaces existing assets or compiles the game.
+
 The optional second repository is `darknessest/axiom-ipa`. Only the IPA, checksum, icon and AltStore-compatible manifest are published there. An anonymous LiveContainer source requires public access to these files. The game repository stays private. When the separate feed is published publicly, add `https://github.com/darknessest/axiom-ipa/releases/latest/download/apps.json` in LiveContainer’s Sources manager. Each manifest pins its download URL to one release tag.
 
 To populate a new mirror from an existing release without rebuilding, sign into GitHub CLI with access to both repositories and run the following from the source checkout. Confirm the mirror visibility before publishing.
