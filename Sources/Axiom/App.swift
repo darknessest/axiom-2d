@@ -230,7 +230,7 @@ struct Console:View {
         let phase=eased((time-panelChange)/(opening ? 0.34:0.23))
         let cover=opening ? phase : (previousPanel>0 ? 1-phase:0)
         return ZStack {
-            Observatory(time:time,index:index,angle:orbit.angle(time),surge:sin(extraction.discharge*Double.pi))
+            Observatory(time:time,index:index,surge:sin(extraction.discharge*Double.pi))
             Chamber(index:index,run:run,motion:current,signals:signals,angle:orbit.angle(time),time:time,entry:entry,
                     victory:victory,flash:message.isEmpty || blocked == nil ? 0:1-clamp01((time-lastBlock)/0.78),
                     blocked:blocked,action:travel,changeReach:toggle,turn:turn,step:{ move(isCliff(index) ? $0:orbit.direction($0)) }) {

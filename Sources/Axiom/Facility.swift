@@ -4,7 +4,6 @@ import SwiftUI
 struct Observatory:View {
     let time:Double
     let index:Int
-    let angle:Double
     let surge:Double
     var body:some View {
         Canvas { context,size in
@@ -17,7 +16,7 @@ struct Observatory:View {
             let hue=ink(0xffb89b)
             // Suspended concrete piers, receding into illuminated haze.
             for i in 0...10 {
-                let x=CGFloat(i)*w/9-w*0.055+CGFloat(sin(angle))*10*scale
+                let x=CGFloat(i)*w/9-w*0.055
                 let base=h*CGFloat(0.26+Double(i*7%5)*0.051)
                 let span=CGFloat(9+i%3*13)
                 brush.x=x
@@ -29,7 +28,7 @@ struct Observatory:View {
                 for k in 0...2 { brush.dot(hue.opacity(0.48),-span*0.45,CGFloat(10+k*6),1.5,2.4) }
             }
             for side:CGFloat in [-1,1] {
-                brush.x=w*(0.5+side*0.49)+CGFloat(sin(angle))*scale*6
+                brush.x=w*(0.5+side*0.49)
                 brush.y=h*(side>0 ? 0.30:0.23)
                 brush.poly(ink(0x0e0d10,0.88),-34,-h/scale,34,-h/scale,34,0,0,18,-34,0)
                 brush.line(ink(0xed3127,0.7),1.0,-17*side,-90,-17*side,6)
