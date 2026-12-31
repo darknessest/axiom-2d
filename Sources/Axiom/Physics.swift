@@ -109,10 +109,11 @@ func physicsMove(_ room: Room, _ state: Run, _ d: Cell) -> Run {
 // Energy is measured in tiles of sliding range. Breaking a wall or
 // transferring momentum to another cube consumes an extra unit.
 // A shot can clear one gap, but only with enough range to reach the far lip.
+let launchRange=5
 func launch(_ room:Room,_ state:Run,_ hit:Int,_ d:Cell) -> Step {
     var next=state
     var moving=hit
-    var energy=5
+    var energy=launchRange
     while energy>0 {
         let source=next.cubes[moving]
         let p=source+d

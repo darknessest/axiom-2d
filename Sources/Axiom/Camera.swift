@@ -159,28 +159,74 @@ extension Painter {
         line(color,width,x-dx,y+dy,x+dx,y-dy)
     }
 
+    // Each fracture is a tapered ribbon in face coordinates. Width is
+    // measured along the rim, so it foreshortens with the concrete.
+    private func crackedConcrete(_ camera:Camera) {
+        let rim=camera.corners(0.96)
+        let height:CGFloat=1.10
+        let stone=ink(0xded1b7)
+        // Blend the side lighting continuously as a face turns through
+        // head-on. A left/right color switch would flash under the fissure.
+        for i in rim.indices {
+            let p=rim[i], q=rim[(i+1)%4]
+            guard p.x>q.x else { continue }
+            let light=clamp01(0.5+Double((p.y-q.y)/camera.tilt)*0.52)
+            let shade=Color(red:0.397+0.19*light,green:0.349+0.176*light,blue:0.31+0.14*light)
+            poly(shade,p.x,p.y-height,q.x,q.y-height,q.x,q.y+0.02,p.x,p.y+0.02)
+        }
+        slab(rim,-height,0,stone,stone,stone)
+        slab(camera.corners(0.88),-height,0,ink(0xbeb39e),stone,stone)
+
+        typealias Knot = (across:CGFloat, down:CGFloat, radius:CGFloat)
+        func fracture(_ start:CGPoint,_ end:CGPoint,_ far:CGPoint,_ knots:[Knot]) {
+            let dx=end.x-start.x, dy=end.y-start.y
+            let vx=far.x-start.x, vy=far.y-start.y
+            for scale:CGFloat in [1,0.31] {
+                func point(_ knot:Knot,_ side:CGFloat) -> CGPoint {
+                    let t=knot.across+side*scale*knot.radius
+                    return at(start.x+t*dx+knot.down*vx,start.y-height+t*dy+knot.down*vy)
+                }
+                var path=Path()
+                path.move(to:point(knots[0],-1))
+                for knot in knots.dropFirst() { path.addLine(to:point(knot,-1)) }
+                for knot in knots.reversed() { path.addLine(to:point(knot,1)) }
+                path.closeSubpath()
+                ctx.fill(path,with:.color(scale==1 ? ink(0x38261e):ink(0xff9a52)))
+            }
+        }
+
+        // Each rim knot is shared by the cap and its corresponding side.
+        // On the cap, "down" runs inward. On the sides it runs vertically.
+        let seams:[Knot]=[(0.28,0,0.056),(0.44,0,0.037),(0.39,0,0.049),(0.62,0,0.034)]
+        for i in rim.indices {
+            let p=rim[i], q=rim[(i+1)%4]
+            let seam=seams[i]
+            let far=rim[(i+3)%4]
+            switch i {
+            case 0:
+                fracture(p,q,far,[seam,(0.46,0.18,0.049),(0.40,0.32,0.068),(0.58,0.58,0.053),(0.49,0.73,0.045),(1-seams[2].across,1,seams[2].radius)])
+            case 1:
+                // The two branches terminate on bends of the main split.
+                fracture(p,q,far,[seam,(0.54,0.18,0.030),(0.47,0.25,0.037),(0.58,0.42,0.018)])
+            case 3:
+                fracture(p,q,far,[seam,(0.74,0.18,0.043),(0.68,0.40,0.021)])
+            default: break
+            }
+            // Same back-face test as slab. A hidden face never paints over the cap.
+            guard p.x>q.x else { continue }
+            let base=CGPoint(x:p.x,y:p.y+height)
+            let x=seam.across
+            let bend:CGFloat=i%2==0 ? 1:-1
+            fracture(p,q,base,[seam,(x+0.12*bend,0.21,0.047),(x+0.05*bend,0.37,0.038),
+                               (x+0.21*bend,0.61,0.048),(x+0.13*bend,0.76,0.023),(x+0.23*bend,1,0)])
+            fracture(p,q,base,[(x+0.05*bend,0.37,0.025),(x-0.09*bend,0.46,0.021),(x-0.14*bend,0.65,0)])
+        }
+    }
+
     func wall(_ camera:Camera,_ damaged:Bool,_ highlighted:Double) {
         let steel=ink(0x1b2122)
         if damaged {
-            // Concrete with exposed aggregate. The branching fracture wraps
-            // over the near side and stays legible at all four headings.
-            slab(camera.corners(0.96),-1.10,1.12,ink(0xded1b7),ink(0x968673),ink(0x65594f))
-            slab(camera.corners(0.88),-1.104,0,ink(0xbeb39e),steel,steel)
-            for k in 0...3 {
-                let v=camera.corners(0.77)[k]
-                line(ink(0x706456),0.052,v.x*0.8,v.y*0.8-1.11,v.x,v.y-1.11)
-            }
-            for w:CGFloat in [0.13,0.045] {
-                let c=w>0.05 ? ink(0x33231b):ink(0xff9a52)
-                line(c,w,-0.43,-1.29,-0.06,-1.09)
-                line(c,w,-0.06,-1.09,0.23,-1.10)
-                line(c,w,0.23,-1.10,-0.10,-0.79)
-                line(c,w,-0.10,-0.79,0.12,-0.55)
-                line(c,w,0.12,-0.55,-0.10,-0.12)
-                line(c,w,-0.10,-0.12,0.06,0.31)
-                line(c,w,-0.07,-1.10,0.32,-1.35)
-                line(c,w*0.65,-0.10,-0.12,-0.47,-0.18)
-            }
+            crackedConcrete(camera)
         } else {
             slab(camera.corners(0.965),-0.94,0.97,ink(0x646963),ink(0x363b3d),ink(0x191e20))
             slab(camera.corners(0.91),-0.95,0,steel,steel,steel)

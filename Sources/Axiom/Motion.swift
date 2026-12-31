@@ -10,8 +10,17 @@ struct Motion {
     var start:Double = 0
     var duration:Double = 0.235
     var miss:Cell? = nil
-    var ejected = false
-    var shot = false
+    var flight:Shot? = nil
+    var ejected:Bool { flight?.lost == true }
+    var boxArrival:Double {
+        if let flight { return flight.arrival/duration }
+        // An ejected robot takes longer to fall than its cargo takes to slide.
+        return miss == nil ? 0.94:0.43/duration
+    }
+    func slide(_ clock:Double,caught:Bool) -> CGFloat {
+        let start=0.08*boxArrival
+        return CGFloat(pushFraction((clock-start)/(boxArrival-start),caught:caught))
+    }
     var end:Double { start+duration*Double(max(0,states.count-1)) }
     // Linear time is essential for gravity and constant deceleration.
     func clock(_ time:Double) -> Double {
@@ -56,44 +65,91 @@ enum Cue: String, CaseIterable {
     case shield = "Shield"
 }
 
-// Distance along a single line of impact drives the projectile, the instant
-// each barrier breaks, and the hand-off between colliding cubes.
+// Push briefly against the load, then let friction bleed off the speed.
+// The area under the velocity curve is one tile. A catch absorbs residual
+// velocity while an unrestrained slide comes to rest on its own.
+func pushFraction(_ phase:Double, caught:Bool) -> Double {
+    let t=clamp01(phase)
+    let drive=0.28
+    let residual:Double=caught ? 0.28:0
+    let peak=2/(1+residual*(1-drive))
+    if t<drive { return 0.5*peak*t*t/drive }
+    let remaining=1-t
+    return 1-peak*remaining*(residual+0.5*(1-residual)*remaining/(1-drive))
+}
+
+// Integrate once per launch, in tiles and seconds. Each moving tile costs
+// one unit of range, as does each fracture or transfer in Physics.launch.
 struct Shot {
+    static let release=0.11
+    private static let drag=7.0
+    private struct Leg {
+        let start:Double
+        let end:Double
+        let origin:Double
+        let speed:Double
+    }
     let source:Cell
     let direction:Cell
-    let distance:Double
-    let position:Double
-    let progress:Double
+    let lost:Bool
+    private var legs:[Leg]=[]
+    private var offsets:[Cell:Double]=[:]
+    private var arrivals:[Cell:Double]=[:]
+    private(set) var distance=0.0
+    private(set) var endSpeed=0.0
+    private(set) var arrival=Shot.release
+    var duration:Double { arrival+(lost ? 0.64:0.14) }
 
-    init?(_ old:Run,_ new:Run,_ t:Double) {
-        guard old.bot==new.bot, old.cubes != new.cubes,
-              let i=old.cubes.indices.first(where:{old.cubes[$0] != new.cubes[$0]}) else { return nil }
-        let delta=new.cubes[i]-old.cubes[i]
-        let d=Cell(delta.x.signum(),delta.y.signum())
+    init(_ old:Run,_ new:Run,_ d:Cell,lost:Bool=false) {
         source=old.bot+d
         direction=d
-        var length=1
-        for j in old.cubes.indices where old.cubes[j] != new.cubes[j] {
-            let v=new.cubes[j]-(old.bot+d)
+        self.lost=lost
+        var length=0
+        for i in old.cubes.indices where old.cubes[i] != new.cubes[i] {
+            let v=new.cubes[i]-source
             length=max(length,v.x*d.x+v.y*d.y)
         }
-        distance=Double(length)
-        let elapsed=clamp01((t-0.135)/0.73)
-        // Friction dissipates the initial impulse. The last part of the
-        // travel is slower, with a little velocity left for the catch.
-        progress=elapsed*(1.72-0.72*elapsed)
-        position=Double(length)*progress
+        var cell=source
+        offsets[cell]=0
+        var energy=Double(launchRange)
+        for k in 0..<length {
+            cell=cell+d
+            if old.cubes.contains(cell) {
+                // Touching cubes trade momentum without an empty tile of travel.
+                energy-=1
+            } else {
+                let edge=lost && (!cell.inside || k+1==length)
+                let span:Double=edge ? 0.5:1
+                let speed=sqrt(2*Self.drag*max(0,energy))
+                energy-=span
+                endSpeed=sqrt(2*Self.drag*max(0,energy))
+                let end=arrival+2*span/(speed+endSpeed)
+                legs.append(Leg(start:arrival,end:end,origin:distance,speed:speed))
+                arrival=end
+                distance+=span
+                if edge { break }
+                if new.rubble.contains(cell) && !old.rubble.contains(cell) { energy-=1 }
+            }
+            offsets[cell]=distance
+            arrivals[cell]=arrival
+        }
     }
-    func offset(_ p:Cell) -> Double {
-        let v=p-source
-        return Double(v.x*direction.x+v.y*direction.y)
+
+    func position(_ clock:Double) -> Double {
+        let seconds=clock*duration
+        if let leg=legs.first(where:{ seconds<$0.end }) {
+            let dt=max(0,seconds-leg.start)
+            return leg.origin+dt*(leg.speed-0.5*Self.drag*dt)
+        }
+        // Once airborne there is no more floor friction.
+        return distance+(lost ? endSpeed*max(0,seconds-arrival):0)
     }
-    func impactTime(_ p:Cell) -> Double {
-        let q=clamp01(offset(p)/distance)
-        return 0.135+0.73*(1.72-sqrt(1.72*1.72-2.88*q))/1.44
-    }
-    func travel(_ a:Cell,_ b:Cell) -> CGFloat {
-        CGFloat(clamp01((position-offset(a))/max(1,offset(b)-offset(a))))
+    func offset(_ p:Cell) -> Double { offsets[p] ?? distance }
+    func impactTime(_ p:Cell) -> Double { (arrivals[p] ?? arrival)/duration }
+    func travel(_ a:Cell,_ b:Cell,_ clock:Double) -> CGFloat {
+        let span=Double(abs(a.x-b.x)+abs(a.y-b.y))
+        let fraction=max(0,position(clock)-offset(a))/max(1,span)
+        return CGFloat(lost && offsets[b]==nil ? fraction:min(1,fraction))
     }
 }
 
@@ -116,37 +172,35 @@ extension Motion {
             }
             if a.active != b.active { emit(.shield,0.12,0.34); continue }
             let moving=a.cubes.indices.filter { a.cubes[$0] != b.cubes[$0] }
-            let launched=shot || ejected
+            let launched=flight != nil
             let walking=a.bot != b.bot
             let drop=tier(index,a.bot) != tier(index,b.bot)
             if let j=moving.first {
                 let v=b.cubes[j]-a.cubes[j]
                 let d=Cell(v.x.signum(),v.y.signum())
-                if launched {
-                    emit(.clamp,0.10,0.83)
-                    if let flight=Shot(a,b,0) {
-                        for p in b.rubble.subtracting(a.rubble) {
-                            emit(.crush,flight.impactTime(p),1)
-                        }
-                        for k in moving where a.cubes[k] != flight.source {
-                            emit(.clamp,flight.impactTime(a.cubes[k]),0.64)
-                        }
+                if let flight {
+                    emit(.clamp,Shot.release/duration,0.83)
+                    for p in b.rubble.subtracting(a.rubble) {
+                        emit(.crush,flight.impactTime(p),1)
+                    }
+                    for k in moving where a.cubes[k] != flight.source {
+                        emit(.clamp,flight.impactTime(a.cubes[k]),0.64)
                     }
                 }
-                emit(.drag,launched ? 0.17:0.11,moving.count>1 ? 0.95:0.66)
+                emit(.drag,launched ? Shot.release/duration:0.08*boxArrival,moving.count>1 ? 0.95:0.66)
                 if !walking && !launched && room.field(a.bot,Cell(0,0)-d) {
                     emit(.shield,0.21,0.86)
                 }
                 if !ejected {
                     let dock=moving.contains { room.pads.contains(b.cubes[$0]) }
                     let field=moving.contains { room.field(b.cubes[$0],d) }
-                    if field { emit(.shield,launched ? 0.865:0.94,0.87) }
+                    if field { emit(.shield,boxArrival,0.87) }
                     else if dock || launched || b.drifting.isEmpty {
-                        emit(.clamp,launched ? 0.865:0.94,dock ? 1:0.52)
+                        emit(.clamp,boxArrival,dock ? 1:0.52)
                     }
                 }
             }
-            if miss != nil || ejected { emit(.drop,ejected ? 0.46:0.15,1) }
+            if miss != nil || ejected { emit(.drop,ejected ? boxArrival:0.15,1) }
             else if drop { emit(.clamp,0.84,0.91) }
             else if walking {
                 let delta=b.bot-a.bot

@@ -41,11 +41,11 @@
         precondition(short.bot==caught.bot && short.cubes==[Cell(3,4)])
         // Animation and feedback share the impact clock, including rapid
         // motion through more than one tile and the final magnetic catch.
-        let shot=Motion(states:[first,fired],duration:0.92,shot:true)
+        let timing=Shot(first,fired,east)
+        let shot=Motion(states:[first,fired],duration:timing.duration,flight:timing)
         let events=shot.contacts(0)
         let crack=events.first { $0.cue == .crush }!
-        let timing=Shot(first,fired,crack.delay/shot.duration)!
-        precondition(abs(timing.position-timing.offset(Cell(3,3)))<0.0001)
+        precondition(abs(timing.position(crack.delay/shot.duration)-timing.offset(Cell(3,3)))<0.0001)
         precondition(events.filter { $0.cue == .crush }.count==1)
         precondition(events.last!.cue == .clamp && events.last!.delay>crack.delay)
         let arrest=Motion(states:[caught,short],duration:0.43)
@@ -61,10 +61,37 @@
             precondition((0...1).contains(clock) && (0...1).contains(sample.2))
             if frame>0 {
                 let previous=shot.clock(Double(frame-1)/120*shot.duration)
-                let travel=Shot(first,fired,clock)!.position
-                let before=Shot(first,fired,previous)!.position
+                let travel=timing.position(clock)
+                let before=timing.position(previous)
                 precondition(travel>=before && travel-before<0.1)
             }
+        }
+        let contact=shot.boxArrival
+        precondition(abs(timing.position(contact)-3)<0.00001)
+        precondition(abs(events.last!.delay-timing.arrival)<0.00001)
+        // The break consumes energy. Speed drops at contact, then friction
+        // continues to slow the crate until the magnet takes the load.
+        let hit=crack.delay/shot.duration
+        let incoming=timing.position(hit)-timing.position(hit-0.01)
+        let outgoing=timing.position(hit+0.01)-timing.position(hit)
+        precondition(incoming>outgoing && outgoing>timing.position(contact)-timing.position(contact-0.01))
+        let transfer=Shot(chain,advance(0,chain,east),east)
+        precondition(transfer.offset(Cell(3,3))==0 && transfer.distance==2)
+        precondition(transfer.travel(Cell(3,3),Cell(5,3),0.25)>0)
+        let lost=Shot(Run(rooms[1]),flying,east,lost:true)
+        let lip=lost.arrival/lost.duration
+        precondition(lost.distance==3.5 && lost.endSpeed>0)
+        precondition(abs(lost.position(lip+0.2)+lost.position(lip)-2*lost.position(lip+0.1))<0.00001)
+        precondition(pushFraction(0,caught:false)==0 && pushFraction(1,caught:false)==1)
+        precondition(pushFraction(0.99,caught:false)>pushFraction(0.99,caught:true))
+        var previousSpeed=0.0
+        for frame in 1...100 {
+            let t=Double(frame)/100
+            let speed=pushFraction(t,caught:false)-pushFraction(t-0.01,caught:false)
+            precondition(speed>0)
+            if frame<=28 { precondition(speed>previousSpeed) }
+            if frame>29 { precondition(speed<previousSpeed) }
+            previousSpeed=speed
         }
         var brace=Run(rooms[3])
         brace.bot=Cell(1,1)

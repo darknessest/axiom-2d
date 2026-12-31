@@ -28,13 +28,14 @@ struct Chamber<Labels:View>:View {
         let origin=recovery && time>=motion.end ? motion.end:entry
         let arrival = eased((time-origin)/0.58)
         let missed = time < motion.end ? motion.miss:nil
-        let powered=(clock<0.855 ? old:new).powered(room)
+        let shot=time<motion.end ? motion.flight:nil
+        let contact=motion.boxArrival
+        let powered=(clock<contact ? old:new).powered(room)
         let pulse = old.active != new.active ? sin(t*Double.pi):0
         let wave = CGFloat(sin(time*2.7))
         let visible=clock>0.70 || old==new
         let options:[Step]=visible ? vectors.map { stepResult(index,new,$0) }:[]
         let legal=options.compactMap { $0.destination?.bot }
-        let shot=index<4 && (motion.shot || motion.ejected) ? Shot(old,new,clock):nil
         let showing=visible && missed==nil && shot==nil && victory<=0
         var aim:(Cell,Cell,Bool)?
         var risk:Cell?
@@ -66,7 +67,7 @@ struct Chamber<Labels:View>:View {
                     let delta=new.cubes[i]-old.cubes[i]
                     let heading=Cell(delta.x.signum(),delta.y.signum())
                     if p==new.cubes[i] && d==heading {
-                        hit=max(hit,1-abs(clock-(shot==nil ? 0.94:0.865))*7)
+                        hit=max(hit,1-abs(clock-contact)*7)
                     } else if p==new.bot && old.bot==new.bot && d+heading==Cell(0,0) {
                         hit=max(hit,1-abs(clock-0.21)*6)
                     }
@@ -85,7 +86,7 @@ struct Chamber<Labels:View>:View {
             let light=max(0,1-abs(dist-phase*16)*0.55)
             brush.pillar(camera,p,new.active,max(pulse,phase>0 ? light:0))
             if room.wall(p) {
-                let pending = shot.map { $0.offset(p)>$0.position } ?? false
+                let pending = shot.map { $0.offset(p)>$0.position(clock) } ?? false
                 if !new.rubble.contains(p) || (pending && !old.rubble.contains(p)) {
                     brush.wall(camera,symbol=="%",blocked==p ? flash:0)
                     if let (cube,_,safe)=aim, p==new.bot-(cube-new.bot) {
@@ -121,7 +122,7 @@ struct Chamber<Labels:View>:View {
                     brush.diamond(color,0.67,0)
                     brush.diamond(ink(0x29233c),0.47,0)
                     if new.wantsSignal(p,room) { brush.diamond(color,0.25,0) }
-                } else { brush.socket((clock<0.855 ? old:new).cubes.contains(p)) }
+                } else { brush.socket((clock<contact ? old:new).cubes.contains(p)) }
             }
             if symbol=="E" {
                 brush.gate(powered)
@@ -158,12 +159,13 @@ struct Chamber<Labels:View>:View {
         func travelFraction(_ i:Int) -> CGFloat {
             let start=old.cubes[i], end=new.cubes[i]
             if start==end { return 1 }
-            if let flight=shot { return flight.travel(start,end) }
+            if let flight=shot { return flight.travel(start,end,clock) }
             let pushed=old.bot != new.bot && new.bot==start
             if old.active && (12..<16).contains(index) && !pushed {
-                return CGFloat(old.drifting.contains(start) ? clock*(0.78+0.22*clock):clock*clock)
+                let t=new.drifting.contains(end) ? clock:clamp01(clock/contact)
+                return CGFloat(old.drifting.contains(start) ? t*(0.78+0.22*t):t*t)
             }
-            return CGFloat(eased((clock-0.10)/0.84))
+            return motion.slide(clock,caught:deck.pads.contains(end))
         }
         let fractions=new.cubes.indices.map { travelFraction($0) }
         func foot(_ i:Int) -> CGFloat {
@@ -188,7 +190,7 @@ struct Chamber<Labels:View>:View {
             if !out && brush.u>0.01 { brush.dot(ink(0x100b0b,0.43),0,0.1,1.8,0.86) }
             if let flight=shot, moving {
                 if out {
-                    let fall=CGFloat(clamp01((clock-0.46)/0.54))
+                    let fall=CGFloat(clamp01((clock-contact)/(1-contact)))
                     brush.y += fall*fall*size.height*0.68
                     brush.u=u*(1-fall*fall)
                 } else {
@@ -212,7 +214,7 @@ struct Chamber<Labels:View>:View {
             brush.u=u
             if risk==p { brush.ring(ink(0xff443a),0.81+wave*0.1,-0.76,0.07) }
             if docked && moving {
-                let snap=CGFloat(clamp01((clock-0.85)/0.15))
+                let snap=CGFloat(clamp01((clock-contact)/(1-contact)))
                 brush.lock(ice.opacity(Double(1-snap)),1.02-0.29*snap,-0.48)
             }
         }

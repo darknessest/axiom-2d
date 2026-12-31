@@ -30,6 +30,8 @@ The title appears briefly on entry with a soft metal chime. Gameplay has no pers
 
 The maintenance robot scans the room with a narrow amber visor. Ordinary steps keep its feet on the deck. Quick swipes queue behind the current step. Pushes brace the arms, recoil slides the robot back and free falls accelerate toward the bottom of the shaft.
 
+A short push accelerates the crate under load and then lets it coast. A magnet catches it with some speed left. A launch starts with the same impulse regardless of the destination. Each broken panel and each transfer to a second crate reduces the remaining energy. Once a crate leaves the deck it keeps moving sideways as it falls. The impact sounds, haptics and visual effects use the same timeline.
+
 Finishing a room launches a ripple across the deck. An arrow appears at the bottom center to advance. The camera remains in place during the entire sequence.
 
 ## The nine experiments

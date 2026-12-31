@@ -37,7 +37,7 @@ struct Console:View {
     @State var blocked:Cell?
     @State var lastBlock = 0.0
     @AppStorage("expandedCampaign") var expanded = false
-    var committed:Bool { (motion.miss != nil || motion.ejected || motion.shot) && now() < motion.end }
+    var committed:Bool { (motion.miss != nil || motion.flight != nil) && now() < motion.end }
     var room:Room { rooms[index] }
     var done:Bool { run.won(room) }
     var accent:Color { room.scope == "Player" ? ice : room.scope == "Object" ? warm : violet }
@@ -92,7 +92,8 @@ struct Console:View {
             }
             if case let .lost(scene) = result {
                 let timestamp=now()
-                enqueue(Motion(states:[state,scene],start:timestamp,duration:1.28,ejected:true))
+                let flight=Shot(state,scene,d,lost:true)
+                enqueue(Motion(states:[state,scene],start:timestamp,duration:flight.duration,flight:flight))
                 history=[]
                 run=Run(room)
                 message="No magnet caught the cube. Restarting."
@@ -125,8 +126,9 @@ struct Console:View {
         let launched=index<4 && route[0].bot==state.bot && route[0].cubes != state.cubes && room.tile(route[0].bot-steps[0])=="#"
         let drop=isCliff(index) && tier(index,route[0].bot) != tier(index,state.bot)
         let heavy=route[0].cubes != state.cubes
-        let duration=launched ? 0.92 : drop ? 0.63 : heavy ? 0.43 : (route.count>2 ? 0.265:0.34)
-        enqueue(Motion(states:route,start:now(),duration:duration,shot:launched))
+        let flight=launched ? Shot(route[0],state,steps[0]):nil
+        let duration=flight?.duration ?? (drop ? 0.63 : heavy ? 0.48 : (route.count>2 ? 0.265:0.34))
+        enqueue(Motion(states:route,start:now(),duration:duration,flight:flight))
         message=""
         if state.won(room) { solved=max(solved,index+1) }
     }
