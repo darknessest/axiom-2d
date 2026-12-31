@@ -1,27 +1,34 @@
 # Axiom • field notes
 
-A push is the first experiment. Try pushing the orange cube immediately. It moves one tile while your robot kicks backward over the gap. Undo, switch on Follow Through, and push the same cube. This time both pieces move forward. The puzzle starts with one question. Which side of the gap do you want to end up on?
+A push is the first experiment. Try pushing the orange cube immediately. It moves one tile while your robot kicks backward over the gap. Undo, tap Follow Through, and push the same cube. This time both pieces move forward. The puzzle starts with one question. Which side of the gap do you want to end up on?
 
-Axiom translates nonreciprocal forces into a discrete movement rule. Its turns describe outcomes, without calculating forces or accelerations. Each room has a single switch. A label tells you whether it changes the player, a class of objects, or the whole world. No pair selection is needed.
+Axiom translates nonreciprocal forces into a discrete movement rule. Its turns describe outcomes, without calculating forces or accelerations. Each room has one power. Read the short description beneath the power, then tap it to apply the effect. Tap End to restore ordinary physics. The power can affect the robot, a class of objects, or the entire room.
 
 ## How to play
 
-Tap a tile to walk along a clear route. Tap an adjacent cube to push. The four arrows follow the slopes of the floor. Use them for a single precise move, especially near edges or when a tide is running. Bright arrows mark legal actions. Mint dots show possible robot landing positions. A long tap route stops if the chamber is solved. Undo works one step at a time, including each step of a tap route and each switch change. Reset starts the room over.
+Tap a tile to walk along a clear route. Tap an adjacent cube to push. Drag horizontally to rotate the room. Swipe diagonally to take one step. The direction follows the slopes of the floor even after a turn. Restart restores the starting angle used in hints. Use diagonal swipes near edges or when a tide is running. Mint dots show possible robot landing positions. A long tap route stops if the chamber is solved. Open the upper-left menu for undo, restart and the native sound control. Undo works one step at a time, including each step of a tap route and each power change.
 
 Orange blocks belong on diamond pads. Loose crystals are picked up by landing on them. Raised blocks, gaps and red crosses block ordinary walking. The violet beacon turns mint when the room is powered. Reach it to unlock the next room. The question mark shows the local law and an optional hint. A cleared room is always available through Chambers.
 
-## The eight experiments
+## Sound and motion
+
+Each chamber has a quiet instrumental loop. The four original tracks rotate in a different order between chapters. In the upper-left menu, tap the music note on iOS to mute or resume. The app remembers your preference. Music uses the iOS ambient audio session, which respects silent mode. The cloud preview animates the same Swift scenes and runs without the iOS audio player.
+
+Finishing a room launches a ripple across the deck. The next chamber button fades into the same space the power occupied. The camera remains in place during the entire sequence.
+
+## The nine experiments
 
 | Rooms | Scope | Experiment | What players discover |
 |---|---|---|---|
 | 01–04 • Reciprocity | Player | Follow Through | Recoil can cross a gap. Following the cube instead lets you push with your back to a wall. |
-| 05–08 • Linked Matter | Object | Entanglement | A push moves the entire set of cubes. One obstructed cube can stop the whole set. |
-| 09–12 • Tidal Fields | World | Gravity tide | After each step the cubes drift down-right. Block the current with your body, or move aside at just the right time. |
-| 13–16 • Discontinuity | Player | Quantum step | Skip the intermediate tile. A long stride can cross danger but can also skip the crystal you need. |
-| 17–20 • Seams | World | Edge loop, Twisted loop | Opposite edges connect. Later, the seam reverses the coordinate along the edge too. Cubes travel through it. |
-| 21–24 • Reflection | World | Side mirror, Cross mirror | Each step can flip the perpendicular coordinate. Try the same two steps in the opposite order. |
-| 25–28 • Distance | Object | Wide field | A cube can power several gold pads. Expanding its reach to the corners can accidentally energize a red pad. |
-| 29–32 • Logic | World | Negation | Flip which color wants a cube and which must stay clear. Count the cubes before you commit. |
+| 05–08 • Free Fall | Player | Air stride | Step over the edge to drop two tiles or glide three. Collect each crystal on your way down. Missing a landing resets the room and clears its undo history. |
+| 09–12 • Linked Matter | Object | Entanglement | A push moves the entire set of cubes. One obstructed cube can stop the whole set. |
+| 13–16 • Tidal Fields | World | Gravity tide | After each step the cubes drift down-right. Block the current with your body, or move aside at just the right time. |
+| 17–20 • Discontinuity | Player | Quantum step | Skip the intermediate tile. A long stride can cross danger but can also skip the crystal you need. |
+| 21–24 • Seams | World | Edge loop, Twisted loop | Opposite edges connect. Later, the seam reverses the coordinate along the edge too. Cubes travel through it. |
+| 25–28 • Reflection | World | Side mirror, Cross mirror | Each step can flip the perpendicular coordinate. Try the same two steps in the opposite order. |
+| 29–32 • Distance | Object | Wide field | A cube can power several gold pads. Expanding its reach to the corners can accidentally energize a red pad. |
+| 33–36 • Logic | World | Negation | Flip which color wants a cube and which must stay clear. Count the cubes before you commit. |
 
 ## Other laws worth prototyping
 
@@ -40,4 +47,4 @@ These sketches are experiments for future rooms. Each uses a single switch and s
 
 ## Verification
 
-Run the four Python programs in Tests individually to search the actual level maps. Each compares a shortest route with the saved answer and checks that leaving the switch off cannot solve the room. Run Tests/replay.sh with Swift installed to replay all saved routes against the game logic. In the answer files, L and R move up-left and down-right, U and D move up-right and down-left, and ! flips the switch.
+Run the five Python programs in Tests individually to search the actual level maps. Each compares a shortest route with the saved answer and checks that leaving the switch off cannot solve the room. Run Tests/replay.sh with Swift installed to replay all saved routes against the game logic. In the answer files, L and R move up-left and down-right, U and D move up-right and down-left, and ! flips the switch.

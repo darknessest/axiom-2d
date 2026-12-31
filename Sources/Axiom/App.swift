@@ -1,4 +1,5 @@
 import SwiftUI
+import Foundation
 
 @main struct Game: App {
     var body: some Scene { WindowGroup { Console() } }
@@ -8,17 +9,34 @@ func digits(_ n:Int) -> String { n < 10 ? "0"+String(n):String(n) }
 func mono(_ size:CGFloat) -> Font { .system(size:size,weight:.semibold,design:.monospaced) }
 
 struct Console:View {
+    #if os(iOS)
+    let frameSpacing = 1.0/60.0
+    #else
+    let frameSpacing = 1.0/15.0
+    #endif
     @AppStorage("axiomSolved") var solved = 0
+    @AppStorage("axiomMute") var mute = false
     @State var index = 0
     @State var run = Run(rooms[0])
     @State var history:[Run] = []
     @State var panel = 0
     @State var reveal = false
     @State var message = ""
+    @State var orbit = Orbit()
+    @State var motion = Motion()
+    @State var entry = now()
+    @State var lastBlock = 0.0
+    @AppStorage("expandedCampaign") var expanded = false
+    var falling:Bool { motion.miss != nil && now() < motion.end }
     var room:Room { rooms[index] }
     var done:Bool { run.won(room) }
     var accent:Color { room.scope == "Player" ? ice : room.scope == "Object" ? warm : violet }
 
+    func music(_ n:Int,_ silent:Bool) {
+        #if os(iOS)
+        Soundtrack.shared.play(room:n,muted:silent)
+        #endif
+    }
     func load(_ i:Int) {
         index = i
         run = Run(rooms[i])
@@ -26,146 +44,100 @@ struct Console:View {
         message = ""
         panel = 0
         reveal = false
+        motion = Motion()
+        orbit = Orbit()
+        entry = now()
+        music(i,mute)
     }
-    func update(_ next:Run) {
-        history.append(run)
-        run = next
-        message = ""
-        if next.won(room) { solved = max(solved,index+1) }
+    func perform(_ steps:[Cell]) {
+        guard !done && !falling else { return }
+        var state=run
+        var route=[state]
+        var prior=history
+        for d in steps {
+            if isCliff(index) && landing(index,state,d) == .miss {
+                let timestamp=now()
+                motion=Motion(states:[state,state],start:timestamp,duration:1.04,miss:d)
+                history=[]
+                run=Run(room)
+                message="Missed the ledge. Chamber restarted."
+                lastBlock=timestamp
+                return
+            }
+            let next=advance(index,state,d)
+            if next.bot==state.bot { break }
+            prior.append(state)
+            state=next
+            route.append(next)
+            if next.won(room) { break }
+        }
+        if route.count<2 {
+            message="Blocked. Try a different angle or power."
+            lastBlock=now()
+            return
+        }
+        history=prior
+        run=state
+        motion=Motion(states:route,start:now(),duration:isCliff(index) && tier(index,route[0].bot) != tier(index,state.bot) ? 0.57 : (route.count>2 ? 0.16:0.26))
+        message=""
+        if state.won(room) { solved=max(solved,index+1) }
     }
-    func move(_ d:Cell) {
-        if done { return }
-        let next = advance(index,run,d)
-        if next.bot != run.bot { update(next) }
-        else { message = "Blocked. Try another direction or switch the law." }
-    }
+    func move(_ d:Cell) { perform([d]) }
     func travel(_ p:Cell) {
-        if done || p == run.bot { return }
-        let steps = route(index,run,p)
-        if steps.isEmpty { message = "No clear path. Move closer or change the law." }
-        for d in steps { move(d) }
+        if done || p==run.bot { return }
+        if isCliff(index) {
+            for d in vectors where room.tile(run.bot+d) == " " {
+                if p == run.bot+d || p == run.bot+d+d || p == run.bot+d+d+d {
+                    perform([d])
+                    return
+                }
+            }
+        }
+        perform(route(index,run,p))
     }
     func toggle() {
-        var next = run
+        guard !done && !falling else { return }
+        var next=run
         next.active.toggle()
-        update(next)
+        history.append(run)
+        motion=Motion(states:[run,next],start:now(),duration:0.38)
+        run=next
+        message=""
+        if next.won(room) { solved=max(solved,index+1) }
     }
     func undo() {
-        if let prior = history.popLast() { run = prior }
-        message = ""
+        guard !done && !falling else { return }
+        if let prior=history.popLast() {
+            motion=Motion(states:[run,prior],start:now())
+            run=prior
+        }
+        message=""
+    }
+    func turn(_ n:Int,_ offset:Double) { orbit.go(n,offset); message="" }
+    var effect:String {
+        if isCliff(index) { return run.active ? "Glide three tiles. Miss and restart." : "Drop two tiles. Air stride adds one." }
+        switch index<4 ? index:index-4 {
+        case 0...3: return "Move with the cube instead of recoiling."
+        case 4...7: return "Push one cube to move them all."
+        case 8...11: return "Pull every cube one tile per step."
+        case 12...15: return "Leap over the next tile."
+        case 16...17: return "Cross to the opposite edge."
+        case 18...19: return "Mirror your position across the seam."
+        case 20...21: return "Flip rows on sideways steps."
+        case 22...23: return "Reflect across the room with every step."
+        case 24...27: return "Power diagonal pads too."
+        default: return "Swap which pads must stay empty."
+        }
     }
     var objective:String {
+        if done { return String(history.count)+" actions" }
+        if isCliff(index) { return run.chips.isEmpty ? "Descend to the exit." : "Collect the crystals before dropping down." }
         if run.powered(room) { return "Enter the glowing exit." }
-        if index >= 28 { return run.active ? "Fill red pads. Leave gold empty." : "Fill gold pads. Leave red empty." }
-        if index >= 24 { return "Light all gold pads. Avoid red pads." }
+        if index >= 32 { return run.active ? "Fill red pads. Leave gold empty." : "Fill gold pads. Leave red empty." }
+        if index >= 28 { return "Light all gold pads. Avoid red pads." }
         if !run.chips.isEmpty && !run.cubes.isEmpty { return "Dock the cubes and collect the crystals." }
         if !run.chips.isEmpty { return "Collect the crystals, then reach the exit." }
         return run.cubes.count == 1 ? "Push the cube onto the pad, then exit." : "Fill every pad, then reach the exit."
-    }
-    func heading(_ small:Bool) -> some View {
-        VStack(alignment:.leading,spacing:0) {
-            HStack(spacing:4) {
-                Text("CH. "+digits(index/4+1)+"  /  "+chapters[index/4].uppercased())
-                    .font(mono(12)).foregroundColor(ice).lineLimit(1).minimumScaleFactor(0.75)
-                Spacer(minLength:0)
-                Button(action:{ panel = 1 }) {
-                    HStack(spacing:6) {
-                        Text("Chambers").font(.system(size:13,weight:.medium))
-                        VStack(spacing:3) {
-                            ForEach(0..<3,id:\.self) { _ in
-                                Capsule().fill(muted).frame(width:15,height:1.6)
-                            }
-                        }
-                    }.frame(height:38)
-                }
-            }
-            HStack(spacing:8) {
-                Text(room.title).font(.system(size:small ? 23:28,weight:.bold,design:.rounded)).lineLimit(1).minimumScaleFactor(0.60)
-                Spacer(minLength:0)
-                Text(digits(index+1)+" / 32").font(mono(12)).foregroundColor(muted)
-                Button(action:{ panel = 2; reveal = false }) {
-                    Text("?").font(.system(size:17,weight:.semibold)).foregroundColor(paper)
-                        .frame(width:30,height:30).background(ink(0x1d2b42)).clipShape(Circle()).frame(width:38,height:38)
-                }
-            }
-        }
-    }
-    func switcher(_ small:Bool) -> some View {
-        Button(action:toggle) {
-            HStack(spacing:small ? 7:12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius:13).fill(accent.opacity(0.13)).frame(width:45,height:45)
-                    Path { p in
-                        for i in 0...2 {
-                            let y = CGFloat(3+i*6)
-                            p.move(to:CGPoint(x:1,y:y+4))
-                            p.addLine(to:CGPoint(x:11,y:y-1))
-                            p.addLine(to:CGPoint(x:21,y:y+4))
-                        }
-                    }.stroke(accent,lineWidth:2).frame(width:22,height:23)
-                }
-                VStack(alignment:.leading,spacing:4) {
-                    Text(room.scope.uppercased()+" LAW").font(mono(11)).foregroundColor(accent)
-                    Text(room.law).font(.system(size:18,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.68)
-                }
-                Spacer(minLength:2)
-                if !small { Text(run.active ? "ON":"OFF").font(mono(12)).lineLimit(1).frame(width:26).foregroundColor(run.active ? accent : muted) }
-                ZStack {
-                    Capsule().fill(run.active ? accent:ink(0x41536d)).frame(width:48,height:28)
-                    Circle().fill(run.active ? night:paper).frame(width:22,height:22).offset(x:run.active ? 10 : -10)
-                }
-            }.padding(.horizontal,small ? 10:15).frame(height:small ? 63:72)
-                .background(RoundedRectangle(cornerRadius:20).fill(run.active ? accent.opacity(0.12) : ink(0x142035)))
-                .overlay(RoundedRectangle(cornerRadius:20).stroke(run.active ? accent : ink(0x293950),lineWidth:1))
-        }.accessibilityValue(run.active ? "On" : "Off")
-    }
-
-    func key(_ n:Int,_ small:Bool) -> some View {
-        let legal = advance(index,run,vectors[n]).bot != run.bot
-        return Button(action:{ move(vectors[n]) }) {
-            ZStack {
-                RoundedRectangle(cornerRadius:16).fill(ink(legal ? 0x20344a:0x151f32))
-                Path { p in
-                    p.move(to:CGPoint(x:3,y:21))
-                    p.addLine(to:CGPoint(x:21,y:3))
-                    p.move(to:CGPoint(x:5,y:3))
-                    p.addLine(to:CGPoint(x:21,y:3))
-                    p.addLine(to:CGPoint(x:21,y:19))
-                }.stroke(legal ? ice:ink(0x53637b),lineWidth:2.6)
-                    .frame(width:24,height:24).rotationEffect(.degrees([270.0,0.0,180.0,90.0][n]))
-            }.frame(width:small ? 65:78,height:small ? 45:56)
-        }.accessibilityLabel(["Up left","Up right","Down left","Down right"][n])
-    }
-    func tool(_ label:String,_ reverse:Bool,_ action:@escaping ()->Void) -> some View {
-        Button(action:action) {
-            VStack(spacing:8) {
-                Path { p in
-                    p.move(to:CGPoint(x:3,y:7))
-                    p.addLine(to:CGPoint(x:10,y:1))
-                    p.move(to:CGPoint(x:3,y:7))
-                    p.addLine(to:CGPoint(x:10,y:13))
-                    p.move(to:CGPoint(x:3,y:7))
-                    p.addLine(to:CGPoint(x:14,y:7))
-                    p.addCurve(to:CGPoint(x:14,y:23),control1:CGPoint(x:26,y:7),control2:CGPoint(x:26,y:23))
-                    if !reverse {
-                        p.addCurve(to:CGPoint(x:4,y:16),control1:CGPoint(x:9,y:23),control2:CGPoint(x:5,y:21))
-                    }
-                }.stroke(muted,lineWidth:2).frame(width:26,height:26)
-                Text(label).font(.system(size:13,weight:.medium)).foregroundColor(muted)
-            }.frame(width:56,height:68)
-        }
-    }
-    func controls(_ small:Bool) -> some View {
-        HStack(spacing:4) {
-            tool("Undo",true,undo).opacity(history.isEmpty ? 0.44:1)
-            Spacer(minLength:0)
-            VStack(spacing:8) {
-                HStack(spacing:8) { key(0,small); key(1,small) }
-                HStack(spacing:8) { key(2,small); key(3,small) }
-            }
-            Spacer(minLength:0)
-            tool("Reset",false,{ load(index) })
-        }
     }
     func primary(_ title:String,_ action:@escaping ()->Void) -> some View {
         Button(action:action) {
@@ -174,60 +146,31 @@ struct Console:View {
                 .background(RoundedRectangle(cornerRadius:16).fill(ice))
         }
     }
-    var finished:some View {
-        VStack(spacing:16) {
-            Text(index == rooms.count-1 ? "All laws explored" : "Chamber complete").font(.title2).bold().foregroundColor(ice)
-            Text(String(history.count)+" actions").font(mono(14)).foregroundColor(muted)
-            primary(index == rooms.count-1 ? "View chambers":"Next chamber  →") {
-                if index == rooms.count-1 { panel = 1 }
-                else { load(index+1) }
-            }
-            Button("Replay chamber") { load(index) }.frame(height:38)
-        }
-    }
-    func play(_ small:Bool) -> some View {
-        VStack(spacing:small ? 6:14) {
-            heading(small)
-            Diorama(index:index,run:run,tap:travel)
-                .padding(.horizontal,small ? -16 : -22)
-            if done { finished }
-            else {
-                Text(message.isEmpty ? objective:message).foregroundColor(message.isEmpty ? paper:warm)
-                    .font(.system(size:small ? 14:16,weight:.medium))
-                    .multilineTextAlignment(.center).frame(height:small ? 34:42)
-                switcher(small)
-                controls(small).padding(.vertical,small ? 0:8)
-            }
-        }
-        .padding(.horizontal,small ? 16:22).padding(.top,small ? 0:4).padding(.bottom,small ? 6:18)
-    }
-    var widePlay:some View {
-        HStack(spacing:16) {
-            Diorama(index:index,run:run,tap:travel)
-            VStack(spacing:8) {
-                heading(true)
-                if done { finished }
-                else {
-                    Text(message.isEmpty ? objective:message).foregroundColor(message.isEmpty ? paper:warm)
-                        .font(.system(size:14,weight:.medium)).multilineTextAlignment(.center).frame(height:36)
-                    switcher(true)
-                    controls(true)
-                }
-            }.frame(width:300)
-        }.padding(.horizontal,16)
-    }
     var back:some View {
         HStack {
             Button("‹  Back") { panel = 0 }.foregroundColor(ice).frame(height:44)
             Spacer()
-            Text(digits(index+1)+" / 32").font(mono(14)).foregroundColor(muted)
+            Text(digits(index+1)+" / 36").font(mono(14)).foregroundColor(muted)
         }
     }
     var library:some View {
         VStack(alignment:.leading,spacing:10) {
             back
+            HStack(spacing:10) {
+                Button(action:{undo();panel=0}) {
+                    Text("Undo move").frame(maxWidth:.infinity).frame(height:46)
+                        .background(RoundedRectangle(cornerRadius:8).fill(ink(0x302d30)))
+                }.disabled(history.isEmpty || done || falling)
+                Button(action:{load(index)}) {
+                    Text("Restart room").frame(maxWidth:.infinity).frame(height:46)
+                        .background(RoundedRectangle(cornerRadius:8).fill(ink(0x542523)))
+                }
+                #if os(iOS)
+                roundKey(mute ? "Muted":"Sound",{mute.toggle();music(index,mute)})
+                #endif
+            }
             Text("Chambers").font(.largeTitle).bold()
-            Text(String(solved)+" of 32 complete").font(.subheadline).foregroundColor(muted)
+            Text(String(solved)+" of 36 complete").font(.subheadline).foregroundColor(muted)
             ScrollView {
                 VStack(alignment:.leading,spacing:22) {
                     ForEach(0..<chapters.count,id:\.self) { ch in
@@ -249,7 +192,7 @@ struct Console:View {
             Text(digits(n+1)+(n<solved ? " ✓":"")).font(mono(16))
                 .foregroundColor(n <= solved ? ice : ink(0x647691))
                 .frame(maxWidth:.infinity).frame(height:54)
-                .background(RoundedRectangle(cornerRadius:14).fill(n == index ? ink(0x1d414b):ink(0x172236)))
+                .background(RoundedRectangle(cornerRadius:14).fill(n == index ? ink(0x5d1b1b):ink(0x262528)))
         }.disabled(n>solved)
     }
     var guide:some View {
@@ -260,29 +203,131 @@ struct Console:View {
                     Text(room.title).font(.largeTitle).bold()
                     Text(objective).font(.headline)
                     Text("MOVEMENT").font(mono(13)).foregroundColor(ice)
-                    Text("Tap a floor tile to walk. Tap a neighboring cube to push it, or use the arrows. Bright arrows show possible moves. You can undo every step.")
-                    Text(room.scope.uppercased()+" LAW").font(mono(13)).foregroundColor(accent)
+                    Text("Swipe diagonally to step. Drag horizontally to turn the room. Tap a floor tile to walk or an adjacent cube to push. Undo and restart are in the menu. Hints use the starting angle.")
+                    Text("POWER").font(mono(13)).foregroundColor(accent)
                     Text(room.law).font(.title2).bold()
                     Text(room.tip)
-                    Text(index < 24 ? "Docked cubes turn mint. The purple exit turns mint when it’s ready." : "Mint outlines mark satisfied pads. The exit turns mint when all pads agree.")
+                    if isCliff(index) { Text("Swipe toward an edge to drop. Mint rings show safe landings. Red edges lead to a fall. Turn the room if a platform is hidden.").foregroundColor(warm) }
+                    else { Text(index < 28 ? "Docked cubes turn mint. The purple exit turns mint when it’s ready." : "Mint outlines mark satisfied pads. The exit turns mint when all pads agree.") }
                     if reveal { Text(room.hint).foregroundColor(warm) }
                     else { primary("Reveal hint") { reveal = true } }
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(.bottom,18)
             }
         }.padding(.horizontal,22)
     }
+    func heading(_ time:Double) -> some View {
+        VStack(spacing:6) {
+            HStack(spacing:8) {
+                roundKey("Chambers",{panel=1})
+                Spacer(minLength:0)
+                Text(digits(index+1)+"   /   "+chapters[index/4].uppercased()).font(mono(12))
+                    .foregroundColor(ink(0xff8879)).lineLimit(1).minimumScaleFactor(0.65)
+                Spacer(minLength:0)
+                roundKey("Help",{panel=2;reveal=false})
+            }
+            Text(room.title.uppercased()).font(.system(size:29,weight:.heavy)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(message.isEmpty || time-lastBlock>2.5 ? objective:message)
+                .font(.system(size:14,weight:.medium)).foregroundColor(ink(0xe5dede))
+                .multilineTextAlignment(.center).lineLimit(2).frame(height:34)
+        }
+    }
+
+    func power(_ time:Double) -> some View {
+        let pulse = motion.states.first?.active != run.active && !motion.states.isEmpty ? sin(clamp01((time-motion.start)/0.38)*Double.pi):0
+        return VStack(spacing:8) {
+            HStack(spacing:12) {
+
+                Button(action:toggle) {
+                    HStack(spacing:6) {
+                        Glyph(shape:"Power")
+                        Text(run.active ? "End "+room.law : room.law)
+                            .font(.system(size:16,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.68)
+                    }.padding(.horizontal,12).frame(maxWidth:246).frame(height:54)
+                        .background(RoundedRectangle(cornerRadius:9).fill(run.active ? ink(0x195954):ink(0x232226)))
+                        .overlay(RoundedRectangle(cornerRadius:9).stroke(run.active ? accent:paper.opacity(0.6),lineWidth:run.active ? 2:1.2))
+                        .shadow(color:accent.opacity(run.active ? 0.45:0.0),radius:12)
+                        .scaleEffect(CGFloat(1-0.045*pulse))
+                }
+
+            }
+            Text(effect).font(.system(size:13,weight:.medium)).foregroundColor(ink(0xe5dede))
+                .multilineTextAlignment(.center).lineLimit(2).frame(height:32)
+        }
+    }
+
+    var finished:some View {
+        VStack(spacing:10) {
+            Text(index == rooms.count-1 ? "All chambers complete" : "Chamber complete").font(.title2).bold().foregroundColor(ice)
+            primary(index == rooms.count-1 ? "View chambers":"Next chamber  →") {
+                if index == rooms.count-1 { panel = 1 }
+                else { load(index+1) }
+            }
+        }
+    }
+    func console(_ time:Double,_ victory:Double,_ wide:Bool) -> some View {
+        let amount = eased((victory-0.32)/0.68)
+        return VStack(spacing:6) {
+            Text("SWIPE DIAGONALLY   /   DRAG TO TURN")
+                .font(mono(11)).foregroundColor(muted).lineLimit(1).minimumScaleFactor(0.7)
+                .frame(height:24).opacity(1-amount)
+            ZStack {
+                power(time).opacity(1-amount).allowsHitTesting(!done)
+                if victory>0.32 {
+                    finished.opacity(amount).offset(y:CGFloat(14*(1-amount))).allowsHitTesting(amount>0.7)
+                }
+            }.frame(height:96)
+        }
+    }
+    func scene(_ time:Double,_ victory:Double) -> some View {
+        Chamber(index:index,run:run,motion:motion,angle:orbit.angle(time),time:time,entry:entry,
+                victory:victory,shake:clamp01((time-lastBlock)/0.34),action:travel,turn:turn,step:{ move(orbit.direction($0)) })
+    }
+    func layout(_ time:Double,_ size:CGSize) -> some View {
+        let wide=size.width>590 && size.width>size.height*1.14
+        let victory = done ? max(0,time-motion.end):0
+        return ZStack {
+            Observatory(time:time,index:index,angle:orbit.angle(time),surge:sin(clamp01(victory/1.35)*Double.pi))
+            if wide {
+                HStack(spacing:0) {
+                    scene(time,victory)
+                    VStack(spacing:6) {
+                        heading(time)
+                        Spacer(minLength:0)
+                        console(time,victory,true)
+                    }.padding(.vertical,8).frame(width:290).padding(.horizontal,14)
+                }
+            } else {
+                VStack(spacing:0) {
+                    heading(time).padding(.horizontal,18).padding(.top,6)
+                    scene(time,victory)
+                    console(time,victory,false).frame(maxWidth:430).padding(.horizontal,18).padding(.bottom,10)
+                }
+            }
+        }
+    }
     var body:some View {
         ZStack {
             night.ignoresSafeArea()
             GeometryReader { geo in
-                Group {
-                    if panel == 1 { library }
-                    else if panel == 2 { guide }
-                    else if geo.size.width > 600 && geo.size.height < 730 { widePlay }
-                    else { play(geo.size.height<715 || geo.size.width<360) }
-                }.frame(maxWidth:geo.size.height < 730 ? 1080 : 760,maxHeight:.infinity)
-                    .frame(width:geo.size.width,height:geo.size.height)
+                if panel == 0 {
+                    TimelineView(.animation(minimumInterval:frameSpacing)) { clock in
+                        layout(clock.date.timeIntervalSince1970,geo.size)
+                    }
+                } else {
+                    Group {
+                        if panel == 1 { library }
+                        else { guide }
+                    }.frame(maxWidth:660,maxHeight:.infinity)
+                        .frame(width:geo.size.width,height:geo.size.height)
+                }
             }
         }.foregroundColor(paper).buttonStyle(.plain)
+        .onAppear {
+            if !expanded {
+                if solved>4 { solved=min(36,solved+4) }
+                expanded=true
+            }
+            music(index,mute)
+        }
     }
 }
