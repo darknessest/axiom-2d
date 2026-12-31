@@ -166,14 +166,93 @@ struct Chamber<Labels:View>:View {
         } else if let shot, shot.lost && clock>=contact {
             flyer=camera.fallingCube(shot,clock)
         }
+        func rise(_ p:Cell) -> CGFloat {
+            let delay=Double(p.x+p.y)*0.025
+            return CGFloat((1-eased((arrival-delay)*1.45))*(1.5+delay*6))*u
+        }
+        // A turn can reverse the order of two overlapping cubes. Sort
+        // their feet at the current instant, including a partial slide.
+        func travelFraction(_ i:Int) -> CGFloat {
+            let start=old.cubes[i], end=new.cubes[i]
+            if start==end { return 1 }
+            if let flight=shot { return flight.travel(start,end,clock) }
+            return motion.slide(clock,caught:deck.pads.contains(end))
+        }
+        let fractions=new.cubes.indices.map { travelFraction($0) }
+        func depth(_ p:Cell) -> CGFloat { camera.depthAt(CGFloat(p.x),CGFloat(p.y)) }
+        func behind(_ value:CGFloat) -> Bool {
+            guard let flyer else { return false }
+            return value<=flyer.depth+0.0001
+        }
+        let feet=new.cubes.indices.map { i in
+            let a=depth(old.cubes[i]), b=depth(new.cubes[i])
+            return a+(b-a)*fractions[i]
+        }
+        let cargo=new.cubes.indices.sorted { feet[$0]<feet[$1] }
+        func drawCargo(_ rear:Bool) {
+            for p in chips where behind(depth(p))==rear {
+                let pt=camera.center(p)
+                brush.x=pt.x
+                brush.y=pt.y+wave*u*0.12+rise(p)
+                brush.chip()
+            }
+            for i in cargo where behind(feet[i])==rear {
+                let p=new.cubes[i], start=old.cubes[i]
+                let a=camera.center(start), b=camera.center(p)
+                let moving=start != p
+                let progress=fractions[i]
+                brush.x=a.x+(b.x-a.x)*progress
+                brush.y=a.y+(b.y-a.y)*progress+rise(p)
+                let out=motion.ejected && shot != nil && room.tile(p)==" "
+                if out && clock>=contact { continue }
+                brush.contactShadow(camera)
+                if let flight=shot, moving {
+                    // A brief lift clears a single gap. Staying on the deck
+                    // keeps the mass grounded for the rest of the slide.
+                    let d=flight.direction
+                    let count=abs(start.x-p.x)+abs(start.y-p.y)
+                    var tile=start
+                    for k in 1...max(1,count) {
+                        tile=tile+d
+                        if room.tile(tile)==" " && (!out || tile.inside && tile != p) {
+                            let q=CGFloat(k)-CGFloat(count)*progress
+                            brush.y -= max(0,1-q*q)*0.34*u
+                        }
+                    }
+                }
+                if brush.u<0.01 { brush.u=u; continue }
+                let docked=deck.pads.contains(p) && progress>=1
+                brush.crate(camera,docked)
+                brush.u=u
+                if risk==p { brush.ring(ink(0xff443a),0.81+wave*0.1,-0.76,0.07) }
+                if docked && moving {
+                    let snap=CGFloat(clamp01((clock-contact)/(1-contact)))
+                    brush.lock(ice.opacity(Double(1-snap)),1.02-0.29*snap,-0.48)
+                }
+            }
+        }
+        func drawCurtains(_ rear:Bool) {
+            for (p,d) in deck.fields where near(d) && behind(depth(p)+depth(d)*0.5)==rear {
+                let v=camera.center(p)
+                brush.x=v.x
+                brush.y=v.y+rise(p)
+                brush.barrier(camera,d,time,fieldImpact(p,d))
+            }
+        }
+        func drawFlyer() {
+            guard let flyer else { return }
+            drawCargo(true)
+            drawCurtains(true)
+            flyer.draw(brush,camera,new.active)
+        }
         // Insert the falling body between the two depth groups. The exact
         // projected slabs, supports, gates and walls occlude it as we turn.
         var order=camera.depth
         var split=order.count
-        if let body=flyer, body.below {
+        if flyer?.below==true {
             var back:[Cell]=[], front:[Cell]=[]
             for p in order {
-                if camera.depthAt(CGFloat(p.x),CGFloat(p.y))>body.depth+0.0001 {
+                if !behind(depth(p)) {
                     front.append(p)
                 } else { back.append(p) }
             }
@@ -181,7 +260,7 @@ struct Chamber<Labels:View>:View {
             order=back+front
         }
         for (slot,p) in order.enumerated() {
-            if slot==split { flyer?.draw(brush,camera,new.active) }
+            if slot==split { drawFlyer() }
             let pt=camera.center(p)
             brush.x=pt.x
             let delay=CGFloat(p.x+p.y)*0.025
@@ -252,10 +331,6 @@ struct Chamber<Labels:View>:View {
                 brush.ring(ice.opacity(0.55),0.24+wave*0.05,0,0.028)
             }
         }
-        func rise(_ p:Cell) -> CGFloat {
-            let delay=Double(p.x+p.y)*0.025
-            return CGFloat((1-eased((arrival-delay)*1.45))*(1.5+delay*6))*u
-        }
         let altitude=rise(new.bot)
         if cliffs {
             let level=tier(index,descending && !collecting ? old.bot:new.bot)
@@ -281,66 +356,14 @@ struct Chamber<Labels:View>:View {
                 }
             }
         }
-        for p in chips {
-            let pt=camera.center(p)
-            brush.x=pt.x
-            brush.y=pt.y+wave*u*0.12+rise(p)
-            brush.chip()
-        }
-        if split==order.count { flyer?.draw(brush,camera,new.active) }
+        if split==order.count { drawFlyer() }
         if let (from,to,safe)=aim {
             let at=camera.center(safe ? to:from)
             brush.x=at.x
             brush.y=at.y+rise(safe ? to:from)
             brush.lock(safe ? warm:ink(0xff443a),0.80+wave*0.065,safe ? 0:-0.53)
         }
-        // A turn can reverse the order of two overlapping cubes. Sort
-        // their feet at the current instant, including a partial slide.
-        func travelFraction(_ i:Int) -> CGFloat {
-            let start=old.cubes[i], end=new.cubes[i]
-            if start==end { return 1 }
-            if let flight=shot { return flight.travel(start,end,clock) }
-            return motion.slide(clock,caught:deck.pads.contains(end))
-        }
-        let fractions=new.cubes.indices.map { travelFraction($0) }
-        func foot(_ i:Int) -> CGFloat {
-            let a=camera.center(old.cubes[i]).y
-            return a+(camera.center(new.cubes[i]).y-a)*fractions[i]
-        }
-        for i in new.cubes.indices.sorted(by:{ foot($0)<foot($1) }) {
-            let p=new.cubes[i], start=old.cubes[i]
-            let a=camera.center(start), b=camera.center(p)
-            let moving=start != p
-            let progress=fractions[i]
-            brush.x=a.x+(b.x-a.x)*progress
-            brush.y=a.y+(b.y-a.y)*progress+rise(p)
-            let out=motion.ejected && shot != nil && room.tile(p)==" "
-            if out && clock>=contact { continue }
-            brush.contactShadow(camera)
-            if let flight=shot, moving {
-                // A brief lift clears a single gap. Staying on the deck
-                // keeps the mass grounded for the rest of the slide.
-                let d=flight.direction
-                let count=abs(start.x-p.x)+abs(start.y-p.y)
-                var tile=start
-                for k in 1...max(1,count) {
-                    tile=tile+d
-                    if room.tile(tile)==" " && (!out || tile.inside && tile != p) {
-                        let q=CGFloat(k)-CGFloat(count)*progress
-                        brush.y -= max(0,1-q*q)*0.34*u
-                    }
-                }
-            }
-            if brush.u<0.01 { brush.u=u; continue }
-            let docked=deck.pads.contains(p) && progress>=1
-            brush.crate(camera,docked)
-            brush.u=u
-            if risk==p { brush.ring(ink(0xff443a),0.81+wave*0.1,-0.76,0.07) }
-            if docked && moving {
-                let snap=CGFloat(clamp01((clock-contact)/(1-contact)))
-                brush.lock(ice.opacity(Double(1-snap)),1.02-0.29*snap,-0.48)
-            }
-        }
+        drawCargo(false)
         if let flight=shot {
             let d=flight.direction
             let dx=camera.a*CGFloat(d.x)+camera.b*CGFloat(d.y)
@@ -399,12 +422,7 @@ struct Chamber<Labels:View>:View {
         }
         brush.u=u
         // The near curtain passes in front of the cargo and the robot’s boots.
-        for (p,d) in deck.fields where near(d) {
-            let v=camera.center(p)
-            brush.x=v.x
-            brush.y=v.y+rise(p)
-            brush.barrier(camera,d,time,fieldImpact(p,d))
-        }
+        drawCurtains(false)
         if recovery {
             let veil = 1-eased(abs(time-motion.end)/0.23)
             if veil>0 { context.fill(Path(CGRect(origin:.zero,size:size)),with:.color(night.opacity(veil))) }
