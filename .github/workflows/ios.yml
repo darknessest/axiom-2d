@@ -30,7 +30,7 @@ jobs:
       - name: Compile the device target
         run: |
           set -euo pipefail
-          version=0.6.0
+          version=0.8.0
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
             version="${GITHUB_REF_NAME#v}"
@@ -83,3 +83,19 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Axiom $tag" \
             --notes "Unsigned ARM64 build for iOS 17+. Import Axiom.ipa into your compatible setup. Built from $GITHUB_SHA."
+
+      - name: Mirror IPA to the LiveContainer feed when configured
+        env:
+          GH_TOKEN: ${{ secrets.AXIOM_IPA_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "Artifact mirror is disabled. The private release is ready."
+            exit 0
+          fi
+          tag="build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+          fi
+          python3 Tools/distribute.py "$RUNNER_TEMP/Axiom.ipa" \
+            "$RUNNER_TEMP/Axiom.ipa.sha256" "$tag" "$RUNNER_TEMP/livecontainer" --publish

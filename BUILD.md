@@ -20,8 +20,29 @@ Open `Axiom.xcodeproj`, select the **Axiom** scheme and an iOS 17+ simulator, an
 
 ## Device check
 
-Use an iPhone with haptics enabled. In First Impulse, swipe down-left into the field, tap the first cube and wait for the magnetic catch. Tapping the rubble two tiles away should leave the robot in place. Tapping the adjacent tile should advance it one step. Undo the step. The blue field should buzz briefly. The launch, fracture and catch should feel distinct. Walk two steps down-right, then push up-right without Follow Through to test a recoil fall. Repeat with sound muted and then with haptics disabled. Check that restarting after several quick swipes cancels pending footsteps.
+Use an iPhone with haptics enabled. In First Impulse, swipe down-left into the field, tap the first cube and wait for the magnetic catch. Tapping the rubble two tiles away should leave the robot in place. Tapping the adjacent tile should advance it one step. Undo the step. The blue field should buzz briefly. The launch, fracture and catch should feel distinct. Walk two steps down-right, then push up-right without One-way force to test a recoil fall. Repeat with sound muted and then with haptics disabled. Check that restarting after several quick swipes cancels pending footsteps.
 
 Finish First Impulse and advance to Kickback. Close and reopen the app. It should open on Kickback with the room reset. Replay First Impulse from Chambers and repeat the check. Progress should still allow entry into Kickback.
 
 In Outer Circuit, turn on Edge Loop. Tapping the opposite side should leave the robot where it is. Swipe across the seam to travel. Rotate the room and check that the background piers stay fixed while floor markings and shadows follow the tiles.
+
+## LiveContainer distribution
+
+The private release has a [stable Safari download](https://github.com/darknessest/axiom-2d/releases/latest/download/Axiom.ipa). Use the same signed-in browser for each download. A source manager fetching a URL on its own cannot use the browser’s private GitHub session.
+
+The optional second repository is `darknessest/axiom-ipa`. Only the IPA, checksum, icon and AltStore-compatible manifest are published there. An anonymous LiveContainer source requires public access to these files. The game repository stays private. When the separate feed is published publicly, add `https://github.com/darknessest/axiom-ipa/releases/latest/download/apps.json` in LiveContainer’s Sources manager. Each manifest pins its download URL to one release tag.
+
+To populate a new mirror from an existing release without rebuilding, sign into GitHub CLI with access to both repositories and run the following from the source checkout. Confirm the mirror visibility before publishing.
+
+```bash
+tag=v0.7.0
+stage=$(mktemp -d)
+gh repo view darknessest/axiom-ipa --json visibility
+gh release download "$tag" -R darknessest/axiom-2d -D "$stage" -p 'Axiom.ipa*'
+date=$(gh release view "$tag" -R darknessest/axiom-2d --json publishedAt --jq .publishedAt)
+python3 Tools/distribute.py "$stage/Axiom.ipa" "$stage/Axiom.ipa.sha256" "$tag" "$stage/upload" --date "$date" --publish
+```
+
+Omit `--publish` to prepare files offline. This command checks the archive, checksum, bundle identity, device target and version before publishing. Existing release tags are never overwritten.
+
+For future automatic mirroring, the private game's built-in Actions token only covers its own repository. A fine-grained GitHub token restricted to **axiom-ipa → Contents → Read and write** can be stored in the source repository under **Settings → Secrets and variables → Actions → AXIOM_IPA_TOKEN**. Leave it unset for private releases only. When configured, the existing release job mirrors the assets after the private upload. This adds no scheduled work or additional macOS builds. If the mirror fails, retry the transfer with the commands above using the actual release tag.
