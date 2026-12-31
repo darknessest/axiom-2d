@@ -11,6 +11,8 @@ struct Motion {
     var start:Double = 0
     var duration:Double = 0.235
     var miss:Cell? = nil
+    var ejected = false
+    var shot = false
     var end:Double { start+duration*Double(max(0,states.count-1)) }
     func sample(_ time:Double,_ fallback:Run) -> (Run,Run,Double) {
         if states.count < 2 || time >= end { return (fallback,fallback,1) }

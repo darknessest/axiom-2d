@@ -2,7 +2,7 @@
 
 A turn-based SwiftUI puzzle game about rewriting the laws of a miniature world. Experiment with recoil, cliff descents, shared motion, tides, discontinuous steps, twisted space, reflections, distance and logic across 36 chambers.
 
-Tap the orange cube in the first chamber, undo, activate Follow Through, and tap it again. The same action takes the robot to opposite sides of the gap.
+Tap the orange cube next to the robot to fire it through the wall. A gold magnet catches it. Walk onto the rubble and activate Follow Through before pushing the second cube. All exposed edges are dangerous, including the edge behind you when a push kicks you backward.
 
 * [Play guide, design notes, and new experiments](DESIGN.md)
 * [Native builds and private IPA releases](BUILD.md)

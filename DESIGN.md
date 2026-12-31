@@ -1,6 +1,6 @@
 # Axiom • field notes
 
-A push is the first experiment. Try pushing the orange cube immediately. It moves one tile while your robot kicks backward over the gap. Undo, tap Follow Through, and push the same cube. This time both pieces move forward. The puzzle starts with one question. Which side of the gap do you want to end up on?
+In First Impulse, tap the cube beside the robot. The wall at its back absorbs the recoil. The cube blasts through a barrier, crosses a gap and snaps onto a gold magnet. Walk onto the rubble. Try pushing the second cube without changing the law. This time there is nothing behind the robot to catch it.
 
 Axiom translates nonreciprocal forces into a discrete movement rule. Its turns describe outcomes, without calculating forces or accelerations. Each room has one power. Read the short description beneath the power, then tap the lightning button to apply the effect. Tap it again to restore ordinary physics. Drag the button left or right to dock it on your preferred side. The game remembers that choice. The power can affect the robot, a class of objects, or the entire room.
 
@@ -8,7 +8,17 @@ Axiom translates nonreciprocal forces into a discrete movement rule. Its turns d
 
 Tap a tile to walk along a clear route. Tap an adjacent cube to push. Drag horizontally to rotate the room. Swipe diagonally to take one step. The direction follows the slopes of the floor even after a turn. Restart restores the starting angle used in hints. Use diagonal swipes near edges or when a tide is running. Mint dots show possible robot landing positions. A long tap route stops if the chamber is solved. Open the upper-left menu for undo, restart and the native sound control. Undo works one step at a time, including each step of a tap route and each power change.
 
-Orange blocks belong on diamond pads. Loose crystals are picked up by landing on them. Raised striped walls and red crosses block ordinary walking. A pale metal rim marks the protected edges. In Free Fall, exposed edges allow drops. Red marks at your feet warn of a missed landing. Tap empty space safely or swipe to commit to a drop. When a step fails, the obstacle flashes and a short explanation temporarily replaces the objective. The violet beacon turns mint when the room is powered. Reach it to unlock the next room. The question mark shows the local law and an optional hint. A cleared room is always available through Chambers.
+All exposed edges allow a fall. The robot's red edge lights follow the selected power. Mint dots mark safe destinations, including a safe skip over a gap or a crossing through an active seam. Empty space ignores taps. Swipe to commit to a step. An adjacent cube tap commits to a push, including its recoil. A fall restarts the chamber and clears its undo history.
+
+### Reciprocity
+
+* With a striped wall directly behind the robot, a push launches a cube. The dotted path glows gold for a catch and red for an escape. The shot smashes striped barriers down to walkable rubble, clears gaps and transfers its motion to the next cube it strikes. Only an unoccupied gold magnet stops a shot. A lost cube restarts the room.
+* Without a wall to brace against, an ordinary push kicks the robot backward. Recoil can clear one gap onto a safe tile. A red ring on the cube warns of a fatal kick.
+* Follow Through replaces both moves with a one-tile push. The robot walks into the cube’s old spot. Undoing a successful shot also restores broken barriers.
+
+### Other rooms
+
+Orange blocks belong on diamond pads. Loose crystals are picked up by landing on them. Raised blocks and red crosses stop ordinary walking. The violet beacon turns mint when the room is powered. Reach it to unlock the next room. The question mark shows the local law and an optional hint. A cleared room is always available through Chambers.
 
 ## Sound and motion
 
@@ -22,7 +32,7 @@ Finishing a room launches a ripple across the deck. The next chamber button fade
 
 | Rooms | Scope | Experiment | What players discover |
 |---|---|---|---|
-| 01–04 • Reciprocity | Player | Follow Through | Recoil can cross a gap. Following the cube instead lets you push with your back to a wall. |
+| 01–04 • Reciprocity | Player | Follow Through | Brace to launch, recoil across a gap, or follow a cube to avoid a fall. |
 | 05–08 • Free Fall | Player | Air stride | Step over the edge to drop two tiles or glide three. Collect each crystal on your way down. Missing a landing resets the room and clears its undo history. |
 | 09–12 • Linked Matter | Object | Entanglement | A push moves the entire set of cubes. One obstructed cube can stop the whole set. |
 | 13–16 • Tidal Fields | World | Gravity tide | After each step the cubes drift down-right. Block the current with your body, or move aside at just the right time. |

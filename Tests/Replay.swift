@@ -5,22 +5,45 @@
         precondition(answers.count == rooms.count)
         let first = Run(rooms[0])
         let west = Cell(-1,0), east = Cell(1,0), north = Cell(0,-1)
-        precondition(advance(0,first,west).bot == first.bot)
-        precondition(obstruction(0,first,west,nil).reason.contains("rim"))
-        let besideWall = advance(0,first,north)
-        precondition(advance(0,besideWall,east).bot == besideWall.bot)
-        let wall = obstruction(0,besideWall,east,nil)
-        precondition(rooms[0].tile(wall.point) == "#" && wall.reason.contains("wall"))
-        precondition(advance(0,first,east).bot == Cell(0,3))
-        var corner = first
-        corner.bot = Cell(4,3)
-        corner.cubes = [Cell(3,3)]
-        precondition(advance(0,corner,west).bot == corner.bot)
-        precondition(obstruction(0,corner,west,nil).reason.contains("recoil"))
-        corner.active = true
-        precondition(advance(0,corner,west).bot == Cell(3,3))
-        let ledge = Run(rooms[4])
-        precondition(landing(4,ledge,west) == .miss)
+        let south=Cell(0,1)
+        guard case .blocked=stepResult(0,first,west) else { fatalError("walked through stripes") }
+        precondition(route(0,first,Cell(2,3)) == [east])
+        let fired=advance(0,first,east)
+        precondition(fired.bot==first.bot && fired.cubes.contains(Cell(5,3)))
+        precondition(fired.rubble==[Cell(3,3)] && first.rubble.isEmpty)
+        precondition(route(0,fired,Cell(3,3)) == [east,east])
+        var exposed=advance(0,advance(0,fired,east),east)
+        guard case let .fell(scene,back)=stepResult(0,exposed,north) else { fatalError("missing recoil fall") }
+        precondition(back==south && scene.cubes.contains(Cell(3,1)))
+        precondition(route(0,exposed,Cell(3,2)) == [north])
+        exposed.active=true
+        precondition(advance(0,exposed,north).bot==Cell(3,2))
+        guard case let .lost(flying)=stepResult(1,Run(rooms[1]),east) else { fatalError("missed ejection") }
+        precondition(!flying.cubes[0].inside && flying.rubble.contains(Cell(6,5)))
+        var chain=first
+        chain.cubes=[Cell(2,3),Cell(3,3)]
+        chain.rubble.insert(Cell(3,3))
+        precondition(advance(0,chain,east).cubes==[Cell(3,3),Cell(5,3)])
+        var seam=Run(rooms[20])
+        seam.bot=Cell(0,3)
+        guard case .fell=stepResult(20,seam,west) else { fatalError("closed rim") }
+        seam.active=true
+        precondition(advance(20,seam,west).bot==Cell(6,3))
+        // Check every exposed floor edge in every room with the power off.
+        for i in rooms.indices {
+            let r=rooms[i]
+            var sample=Run(r)
+            sample.cubes=[]
+            for x in 0..<7 {
+                for y in 0..<7 where r.open(Cell(x,y)) {
+                    sample.bot=Cell(x,y)
+                    for d in vectors where r.tile(sample.bot+d)==" " {
+                        if isCliff(i), case .drop=landing(i,sample,d) { continue }
+                        guard case let .fell(_,dir)=stepResult(i,sample,d), dir==d else { fatalError(r.title) }
+                    }
+                }
+            }
+        }
         for i in rooms.indices {
             let r = rooms[i]
             var state = Run(r)
@@ -29,19 +52,17 @@
                 // Check all four choices along each solution, including failed moves.
                 for direction in vectors {
                     let trial = advance(i,state,direction)
-                    precondition(r.open(trial.bot) && trial.cubes.allSatisfy { r.open($0) })
-                    if trial.bot == state.bot {
-                        precondition(trial.cubes == state.cubes)
-                        if !isCliff(i) || landing(i,state,direction) != .miss {
-                            precondition(!obstruction(i,state,direction,nil).reason.isEmpty)
-                        }
+                    precondition(trial.open(r,trial.bot) && trial.cubes.allSatisfy { trial.open(r,$0) })
+                    if case .blocked=stepResult(i,state,direction) {
+                        precondition(trial==state)
+                        precondition(!obstruction(i,state,direction,nil).reason.isEmpty)
                     }
                 }
                 if key == "!" { state.active.toggle() }
                 else {
                     let d = vectors[Array("LUDR").firstIndex(of:key)!]
                     let next = advance(i,state,d)
-                    precondition(next.bot != state.bot)
+                    precondition(next != state)
                     precondition(!next.cubes.contains(next.bot))
                     precondition(Set(next.cubes).count == next.cubes.count)
                     state = next

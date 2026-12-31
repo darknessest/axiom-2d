@@ -30,7 +30,7 @@ struct Console:View {
     @State var blocked:Cell?
     @State var lastBlock = 0.0
     @AppStorage("expandedCampaign") var expanded = false
-    var falling:Bool { motion.miss != nil && now() < motion.end }
+    var committed:Bool { (motion.miss != nil || motion.ejected || motion.shot) && now() < motion.end }
     var room:Room { rooms[index] }
     var done:Bool { run.won(room) }
     var accent:Color { room.scope == "Player" ? ice : room.scope == "Object" ? warm : violet }
@@ -53,23 +53,32 @@ struct Console:View {
         music(i,mute)
     }
     func perform(_ steps:[Cell],target:Cell?=nil) {
-        guard !done && !falling else { return }
+        guard !done && !committed else { return }
         blocked=nil
         var state=run
         var route=[state]
         var prior=history
         for d in steps {
-            if isCliff(index) && landing(index,state,d) == .miss {
+            let result=stepResult(index,state,d)
+            if case let .fell(scene,direction) = result {
                 let timestamp=now()
-                motion=Motion(states:[state,state],start:timestamp,duration:1.04,miss:d)
+                motion=Motion(states:[state,scene],start:timestamp,duration:1.04,miss:direction)
                 history=[]
                 run=Run(room)
-                message="Missed the ledge. Chamber restarted."
+                message=scene.cubes != state.cubes ? "Recoil sent you over the edge. Restarting." : "Missed the ledge. Restarting."
                 lastBlock=timestamp
                 return
             }
-            let next=advance(index,state,d)
-            if next.bot==state.bot { break }
+            if case let .lost(scene) = result {
+                let timestamp=now()
+                motion=Motion(states:[state,scene],start:timestamp,duration:1.28,ejected:true)
+                history=[]
+                run=Run(room)
+                message="No magnet caught the cube. Restarting."
+                lastBlock=timestamp
+                return
+            }
+            guard let next=result.destination else { break }
             prior.append(state)
             state=next
             route.append(next)
@@ -86,7 +95,10 @@ struct Console:View {
         }
         history=prior
         run=state
-        motion=Motion(states:route,start:now(),duration:isCliff(index) && tier(index,route[0].bot) != tier(index,state.bot) ? 0.57 : (route.count>2 ? 0.265:0.36))
+        let launched=index<4 && route[0].bot==state.bot && route[0].cubes != state.cubes
+        let drop=isCliff(index) && tier(index,route[0].bot) != tier(index,state.bot)
+        let duration=launched ? 0.88 : drop ? 0.57 : (route.count>2 ? 0.265:0.36)
+        motion=Motion(states:route,start:now(),duration:duration,shot:launched)
         message=""
         if state.won(room) { solved=max(solved,index+1) }
     }
@@ -98,7 +110,7 @@ struct Console:View {
         perform(route(index,run,p),target:p)
     }
     func toggle() {
-        guard !done && !falling else { return }
+        guard !done && !committed else { return }
         var next=run
         next.active.toggle()
         history.append(run)
@@ -108,7 +120,7 @@ struct Console:View {
         if next.won(room) { solved=max(solved,index+1) }
     }
     func undo() {
-        guard !done && !falling else { return }
+        guard !done && !committed else { return }
         if let prior=history.popLast() {
             motion=Motion(states:[run,prior],start:now())
             run=prior
@@ -119,7 +131,7 @@ struct Console:View {
     var effect:String {
         if isCliff(index) { return run.active ? "Glide three tiles. Miss and restart." : "Drop two tiles. Air stride adds one." }
         switch index<4 ? index:index-4 {
-        case 0...3: return "Move with the cube instead of recoiling."
+        case 0...3: return run.active ? "Move with the cube. No recoil or launch." : "Follow a push to avoid recoil or a launch."
         case 4...7: return "Push one cube to move them all."
         case 8...11: return "Pull every cube one tile per step."
         case 12...15: return "Skip the next tile."
@@ -135,6 +147,18 @@ struct Console:View {
         if done { return String(history.count)+" actions" }
         if isCliff(index) { return run.chips.isEmpty ? "Descend to the exit." : "Collect the crystals before dropping down." }
         if run.powered(room) { return "Enter the glowing exit." }
+        if index<4 && !run.active {
+            for d in vectors where run.cubes.contains(run.bot+d) {
+                switch stepResult(index,run,d) {
+                case .moved(let result) where result.bot==run.bot:
+                    return "Push to fire through walls to the gold magnet."
+                case .lost: return "No magnet in line. Use Follow Through."
+                case .fell: return "Recoil would throw you off. Use Follow Through."
+                default: break
+                }
+            }
+        }
+        if index==0 && !run.rubble.isEmpty { return "Cross the broken wall and dock the second cube." }
         if index >= 32 { return run.active ? "Fill red pads. Leave gold empty." : "Fill gold pads. Leave red empty." }
         if index >= 28 { return "Light all gold pads. Avoid red pads." }
         if !run.chips.isEmpty && !run.cubes.isEmpty { return "Dock the cubes and collect the crystals." }
@@ -162,7 +186,7 @@ struct Console:View {
                 Button(action:{undo();panel=0}) {
                     Text("Undo move").frame(maxWidth:.infinity).frame(height:46)
                         .background(RoundedRectangle(cornerRadius:8).fill(ink(0x302d30)))
-                }.disabled(history.isEmpty || done || falling)
+                }.disabled(history.isEmpty || done || committed)
                 Button(action:{load(index)}) {
                     Text("Restart room").frame(maxWidth:.infinity).frame(height:46)
                         .background(RoundedRectangle(cornerRadius:8).fill(ink(0x542523)))
@@ -206,11 +230,14 @@ struct Console:View {
                     Text(objective).font(.headline)
                     Text("MOVEMENT").font(mono(13)).foregroundColor(ice)
                     Text("Swipe diagonally to step. Drag horizontally to turn the room. Tap a floor tile to walk or an adjacent cube to push. Undo and restart are in the menu. Hints use the starting angle.")
-                    Text("Striped blocks are solid walls. A pale rim keeps you on the floor. Mint dots mark possible destinations.")
+                    Text("Red edges mean a fall and a room restart. Mint dots show safe landings. Tap empty space safely. Swipe to commit to a step.")
                     Text("POWER").font(mono(13)).foregroundColor(accent)
                     Text(room.law).font(.title2).bold()
                     Text(room.tip)
                     Text("Tap the lightning button to change the power. Drag it left or right to swap sides.")
+                    if index<4 {
+                        Text("Brace with your back to a striped wall and push. A shot smashes walls into walkable rubble and crosses gaps. A second cube takes the impact and keeps flying. Missing every magnet restarts the room. Ordinary recoil can clear one gap if there is floor beyond it.").foregroundColor(warm)
+                    }
                     if isCliff(index) { Text("Swipe toward an edge to drop. Mint rings show safe landings. Red edges lead to a fall. Turn the room if a platform is hidden.").foregroundColor(warm) }
                     else { Text(index < 28 ? "Docked cubes turn mint. The purple exit turns mint when it’s ready." : "Mint outlines mark satisfied pads. The exit turns mint when all pads agree.") }
                     if reveal { Text(room.hint).foregroundColor(warm) }

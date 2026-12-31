@@ -38,11 +38,13 @@ struct Room {
         return result
     }
 }
-struct Run {
+struct Run:Equatable {
     var bot: Cell
     var cubes: [Cell]
     var chips: [Cell]
     var active = false
+    var rubble:Set<Cell> = []
+    func open(_ room:Room,_ p:Cell) -> Bool { room.open(p) || rubble.contains(p) }
     init(_ room:Room) {
         bot = room.cells("P")[0]
         cubes = room.cells("B") + room.cells("*")
@@ -58,27 +60,62 @@ let rooms = Array(physicsRooms.prefix(4)) + cliffRooms + Array(physicsRooms.suff
 let chapters = ["Reciprocity","Free Fall","Linked Matter","Tidal Fields","Discontinuity","Seams","Reflection","Distance","Logic"]
 let vectors = [Cell(-1,0), Cell(0,-1), Cell(0,1), Cell(1,0)]
 
-func advance(_ index:Int, _ state:Run, _ d:Cell) -> Run {
+// A fall carries an animation state, never a playable position. The
+// solver and automatic walking only use successful, grounded transitions.
+enum Step {
+    case blocked
+    case moved(Run)
+    case fell(Run,Cell)
+    case lost(Run)
+
+    var destination:Run? {
+        if case let .moved(state) = self { return state }
+        return nil
+    }
+}
+
+// Evaluate the current law before checking the floor. A seam can
+// wrap safely, and a quantum step can skip a hole without landing in it.
+func stepTarget(_ index:Int,_ state:Run,_ d:Cell) -> Cell {
+    if (20..<28).contains(index) { return geometryStep(state.bot,d,index-20,state.active) }
+    if (16..<20).contains(index) && state.active { return state.bot+d+d }
+    return state.bot+d
+}
+
+func stepResult(_ index:Int, _ state:Run, _ d:Cell) -> Step {
     let room = rooms[index]
     var next: Run
+    if index < 4 { return impulse(room,state,d) }
     if isCliff(index) {
         next=state
         switch landing(index,state,d) {
         case .step(let to),.drop(let to): next.bot=to
-        case .blocked,.miss: return state
+        case .blocked: return .blocked
+        case .miss: return .fell(state,d)
         }
     }
-    else if index < 12 { next = physicsMove(room,state,d,index<4 ? index:index-4) }
+    else if room.tile(stepTarget(index,state,d))==" " { return .fell(state,d) }
+    else if index < 12 { next = physicsMove(room,state,d) }
     else if index < 20 { next = fieldMove(room,state,d,index-12) }
     else if index < 28 { next = geometryMove(room,state,d,index-20) }
-    else { next = physicsMove(room,state,d,4) }
+    else { next = physicsMove(room,state,d) }
+    if next == state { return .blocked }
     let position = next.bot
     next.chips.removeAll { $0 == position }
-    return next
+    return .moved(next)
+}
+
+func advance(_ index:Int, _ state:Run, _ d:Cell) -> Run {
+    stepResult(index,state,d).destination ?? state
 }
 
 // Walk only through unoccupied tiles. A tap never pushes a distant block by surprise.
 func route(_ index:Int, _ state:Run, _ target:Cell) -> [Cell] {
+    // A direct tap on a neighboring cube commits to its push, including
+    // a dangerous recoil. Never infer a push from a distant floor tap.
+    if index<4, state.cubes.contains(target), vectors.contains(target-state.bot) {
+        return [target-state.bot]
+    }
     var queue:[(Run,[Cell])] = [(state,[])]
     var seen:Set<Cell> = [state.bot]
     var cursor = 0
@@ -113,26 +150,13 @@ func obstruction(_ index:Int,_ state:Run,_ direction:Cell?,_ tap:Cell?) -> Obstr
     let room=rooms[index]
     let start=state.bot
     let d=direction ?? Cell(0,0)
-    func destination(_ p:Cell) -> Cell {
-        if (20..<28).contains(index) {
-            return geometryStep(p,d,index-20,state.active)
-        }
-        if (16..<20).contains(index) && state.active { return p+d+d }
-        return p+d
-    }
-    let p=direction == nil ? (tap ?? start):destination(start)
+    let p=direction == nil ? (tap ?? start):stepTarget(index,state,d)
     let symbol=room.tile(p)
-    if symbol=="#" { return Obstruction(p,"Striped blocks are solid walls.") }
-    if symbol=="X" { return Obstruction(p,"The red cross marks a live hazard.") }
-    if symbol==" " {
-        if (16..<20).contains(index) && state.active {
-            return Obstruction(p,"Your second step would land in a gap.")
-        }
-        if (20..<24).contains(index) && !p.inside && !state.active {
-            return Obstruction(p,"Activate "+room.law+" to cross the rim.")
-        }
-        return Obstruction(p,"No floor there. The rim stops you.")
+    if symbol=="#" && !state.rubble.contains(p) {
+        return Obstruction(p,index<4 ? "Stand with your back to stripes to fire a cube." : "Striped blocks are solid walls.")
     }
+    if symbol=="X" { return Obstruction(p,"The red cross marks a live hazard.") }
+    if symbol==" " { return Obstruction(p,"Open edge. A step here would drop you.") }
     if state.cubes.contains(p) {
         if direction == nil { return Obstruction(p,"Stand next to the cube to push it.") }
         if (8..<12).contains(index) && state.active {
@@ -140,16 +164,15 @@ func obstruction(_ index:Int,_ state:Run,_ direction:Cell?,_ tap:Cell?) -> Obstr
                 return Obstruction(cube,"A linked cube is blocked. Unlink to move one.")
             }
         }
-        let target=(20..<28).contains(index) ? destination(p):p+d
-        if !room.open(target) {
+        let target=(20..<28).contains(index) ? geometryStep(p,d,index-20,state.active):p+d
+        if !state.open(room,target) {
             let why=room.tile(target)=="#" ? "A wall blocks the cube." : "The cube needs a clear tile beyond it."
             return Obstruction(room.tile(target)==" " ? p:target,why)
         }
         if state.cubes.contains(target) { return Obstruction(target,"Another cube blocks the push.") }
         if index<4 && !state.active {
             let behind=start-d
-            let landing=room.tile(behind)==" " ? behind-d:behind
-            return Obstruction(room.tile(landing)==" " ? behind:landing,"No room to recoil. Try Follow Through.")
+            return Obstruction(behind,"Another cube blocks recoil. Try Follow Through.")
         }
         return Obstruction(p,"Push from another side of the cube.")
     }

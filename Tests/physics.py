@@ -1,4 +1,4 @@
-"""Find shortest solutions and verify mechanical dependencies of chapters 1–2."""
+"""Find shortest solutions and verify mechanical dependencies of chapters 1 and 3."""
 
 from collections import deque
 from pathlib import Path
@@ -20,40 +20,53 @@ class Arena:
         assert len(rows) == 7 and all(len(row) == 7 for row in rows)
         self.linked = linked
         self.floor = {i for i, t in enumerate(source) if t not in '#X '}
+        self.walls = {i for i, t in enumerate(source) if t == "#"}
         self.gaps = {i for i, t in enumerate(source) if t == ' '}
         self.pads = {i for i, t in enumerate(source) if t in 'T*'}
         self.goal = source.index('E')
-        self.start = (source.index('P'), frozenset(i for i, t in enumerate(source) if t in 'B*'), False)
+        self.start = (source.index('P'), frozenset(i for i, t in enumerate(source) if t in 'B*'), False, frozenset())
         assert len(self.start[1]) == len(self.pads)
 
     def advance(self, position, step):
-        p, cubes, changed = position
+        p, cubes, changed, rubble = position
+        floor = self.floor | rubble
         q = shift(p, step)
-        if q not in self.floor:
+        if q not in floor:
             return
         if q not in cubes:
-            return (q, cubes, changed)
+            return (q, cubes, changed, rubble)
+        if not self.linked and not changed and shift(p, -step) in self.walls - rubble:
+            tile = q
+            resting = cubes - {q}
+            while True:
+                tile = shift(tile, step)
+                if tile < 0:
+                    return
+                if tile in self.walls:
+                    rubble = rubble | {tile}
+                if tile in self.pads and tile not in resting:
+                    return (p, resting | {tile}, changed, rubble)
         moving = cubes if changed and self.linked else {q}
         landings = {shift(c, step) for c in moving}
         others = cubes - moving
-        if not (landings <= self.floor and landings.isdisjoint(others)):
+        if not (landings <= floor and landings.isdisjoint(others)):
             return
         if not self.linked and not changed:
             q = shift(p, -step)
             if q in self.gaps:
                 q = shift(q, -step)
-            if q not in self.floor or q in cubes:
+            if q not in floor or q in cubes:
                 return
         if q not in landings:
-            return (q, frozenset(others | landings), changed)
+            return (q, frozenset(others | landings), changed, rubble)
 
     def solve(self, switch=True, altered=False):
-        start = self.start[:2] + (altered,)
+        start = self.start[:2] + (altered, frozenset())
         queue = deque([(start, '')])
         seen = {start}
         while queue:
             position, actions = queue.popleft()
-            p, cubes, changed = position
+            p, cubes, changed, rubble = position
             if p == self.goal and cubes == self.pads:
                 return actions
             for key, step in MOVES.items():
@@ -62,7 +75,7 @@ class Arena:
                     seen.add(nxt)
                     queue.append((nxt, actions + key))
             if switch:
-                nxt = (p, cubes, not changed)
+                nxt = (p, cubes, not changed, rubble)
                 if nxt not in seen:
                     seen.add(nxt)
                     queue.append((nxt, actions + '!'))
@@ -79,7 +92,7 @@ def verify():
         arena = Arena(rows[7*i:7*i+7], i >= 4)
         assert answer == arena.solve(), (i+1, answer, arena.solve())
         assert not arena.solve(switch=False), f'{i+1} can skip the law'
-        if i not in (0, 4):
+        if i != 4:
             assert not arena.solve(switch=False, altered=True), f'{i+1} can skip normal physics'
         print(f'{i+1}: {len(answer)} steps  {answer}')
 

@@ -72,7 +72,7 @@ struct Camera {
     func pick(_ pt:CGPoint, _ run:Run) -> Cell {
         // The top of a raised wall projects above its footprint.
         // Match taps on the raised face before projecting onto the floor.
-        for p in depth.reversed() where rooms[index].tile(p) == "#" {
+        for p in depth.reversed() where rooms[index].tile(p) == "#" && !run.rubble.contains(p) {
             let v=center(p)
             if abs(pt.x-v.x)+abs(pt.y-v.y+0.72*unit)/tilt < unit*0.81 { return p }
         }
@@ -144,8 +144,7 @@ extension Painter {
         slab(camera.corners(0.942),-0.005,0,ink(id==2 ? 0x8a8988:0x78787a),ice,ice)
         if pulse>0 { slab(camera.corners(0.94),-0.007,0,ice.opacity(pulse*0.6),ice,ice) }
     }
-    // Thin metal rim marks the sealed perimeter. Only open Free Fall edges
-    // have no guard. The seam lights up when its opposite tile is connected.
+    // Edge lights show the actual destination under the current law.
     func guardEdge(_ camera:Camera,_ direction:Cell,_ color:Color,_ width:CGFloat) {
         let nx = camera.a*CGFloat(direction.x)+camera.b*CGFloat(direction.y)
         let ny = -camera.b*CGFloat(direction.x)+camera.a*CGFloat(direction.y)
