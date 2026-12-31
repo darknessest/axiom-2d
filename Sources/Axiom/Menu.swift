@@ -37,7 +37,8 @@ extension Console {
             Text(room.tip).font(.body)
             Text("Tap to walk or push. Swipe diagonally to step. Drag sideways to rotate.")
             Text("Tap the bolt for power. Drag it to swap sides.")
-            Text("Mint marks safe ground. Red warns of a fall.")
+            Text("Blue fields hold. Open edges drop away.")
+            if index<4 { Text("Steel braces a launch. Cracked concrete breaks.") }
             if !message.isEmpty { Text(message).foregroundColor(ink(0xff9081)) }
             if reveal {
                 Text(room.hint).font(.title3).foregroundColor(warm)
@@ -56,7 +57,12 @@ extension Console {
             row("Chambers","Grid",{show(2)})
             row("Field notes","Hint",{show(3)})
             #if os(iOS)
-            row(mute ? "Sound off":"Sound on",mute ? "Muted":"Sound",{mute.toggle();music(index,mute)})
+            row(mute ? "Sound off":"Sound on",mute ? "Muted":"Sound",{silenceImpacts();mute.toggle();music(index,mute)})
+            row(haptics ? "Haptics on":"Haptics off","Haptics",{
+                silenceImpacts()
+                haptics.toggle()
+                if haptics { Feedback.shared.play(.step,after:0,strength:0.84,sound:false,touch:true) }
+            })
             #endif
         }
     }

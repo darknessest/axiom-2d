@@ -1,67 +1,6 @@
 import Foundation
 import SwiftUI
 
-struct Observatory:View {
-    let time:Double
-    let index:Int
-    let angle:Double
-    let surge:Double
-    var body:some View {
-        Canvas { context,size in
-            let w=size.width, h=size.height
-            let scale = min(w,h)/400
-            let tint = [0xad181b,0xe5231b,0x96161a,0x82181b,0xbc2420,0x95151e,0x8e1115,0xbf2e1f,0x9c0e0e][index/4]
-            let sky=Gradient(colors:[ink(0x0b0b0e),ink(0x301114),ink(tint),ink(0x471215),ink(0x0d0d10)])
-            context.fill(Path(CGRect(origin:.zero,size:size)),with:.linearGradient(sky,startPoint:.zero,endPoint:CGPoint(x:0,y:h)))
-            var brush=Painter(ctx:context,u:scale,x:w*0.50,y:h*0.5)
-            let hue=ink(0xffb89b)
-            // Suspended concrete piers, receding into illuminated haze.
-            for i in 0...10 {
-                let x=CGFloat(i)*w/9-w*0.055+CGFloat(sin(angle))*10*scale
-                let base=h*CGFloat(0.26+Double(i*7%5)*0.051)
-                let span=CGFloat(9+i%3*13)
-                brush.x=x
-                brush.y=base
-                brush.poly(ink(0x0c0b10,0.42),-span,0,0,-span*0.42,span,0,span,h/scale,-span,h/scale)
-                brush.poly(ink(0x110e11,0.32),0,-span*0.42,span,0,span,h/scale,0,h/scale)
-                brush.line(hue.opacity(0.10),0.8,-span,0,0,-span*0.42)
-                brush.line(hue.opacity(0.13),0.7,0,-span*0.42,0,125)
-                for k in 0...2 { brush.dot(hue.opacity(0.48),-span*0.45,CGFloat(10+k*6),1.5,2.4) }
-            }
-            for side:CGFloat in [-1,1] {
-                brush.x=w*(0.5+side*0.49)+CGFloat(sin(angle))*scale*6
-                brush.y=h*(side>0 ? 0.30:0.23)
-                brush.poly(ink(0x0e0d10,0.88),-34,-h/scale,34,-h/scale,34,0,0,18,-34,0)
-                brush.line(ink(0xed3127,0.7),1.0,-17*side,-90,-17*side,6)
-                brush.line(ink(0xffb1a3,0.7),1.0,-17*side,6,-17*side,17)
-                for j in 0...2 {
-                    let x = -side*CGFloat(3+j*5)
-                    brush.line(ink(0x180f11),0.9,x,8,x,CGFloat(42+j*18))
-                }
-            }
-            for i in 0...16 {
-                let f=Double(i)
-                brush.x=CGFloat((i*97+20)%400)/400*w+CGFloat(sin(f*83+time*0.18))*6
-                brush.y=h*CGFloat(0.28+Double(i*37%47)/100)+CGFloat(sin(f*7+time*0.44))*9
-                let r=CGFloat(2+i%4)
-                brush.poly(ink(0x140e11,0.65),-r,-r*0.5,0,-r,r,-r*0.5,r,r,0,r*1.6,-r,r)
-                brush.line(hue.opacity(0.3),0.8,-r,-r*0.5,0,-r)
-            }
-            for i in 0...36 {
-                let f = Double(i)
-                let px = CGFloat((i*179+5)%397)/397*w
-                let py = (f*0.36-time*0.013).truncatingRemainder(dividingBy:1)
-                let pulse=0.56+sin(time*1.6+f*72)*0.38
-                let width=CGFloat(0.9+Double(i%3)*0.45)
-                brush.x=px+scale*CGFloat(sin(time*0.28+f))*8
-                brush.y=h*CGFloat(py-floor(py))
-                brush.dot(hue.opacity(pulse),0,0,width,width)
-            }
-            if surge>0 { context.fill(Path(CGRect(origin:.zero,size:size)),with:.color(ice.opacity(0.13*surge))) }
-        }.ignoresSafeArea().allowsHitTesting(false)
-    }
-}
-
 struct Chamber<Labels:View>:View {
     let index:Int
     let run:Run
@@ -85,15 +24,18 @@ struct Chamber<Labels:View>:View {
         let (old,new,t)=motion.sample(time,run)
         let u=camera.unit
         let clock=motion.clock(time)
-        let arrival = eased((time-entry)/0.6)
+        let recovery=motion.ejected || motion.miss != nil
+        let origin=recovery && time>=motion.end ? motion.end:entry
+        let arrival = eased((time-origin)/0.58)
         let missed = time < motion.end ? motion.miss:nil
-        let powered=new.powered(room)
+        let powered=(clock<0.855 ? old:new).powered(room)
         let pulse = old.active != new.active ? sin(t*Double.pi):0
         let wave = CGFloat(sin(time*2.7))
-        let options=vectors.map { stepResult(index,new,$0) }
+        let visible=clock>0.70 || old==new
+        let options:[Step]=visible ? vectors.map { stepResult(index,new,$0) }:[]
         let legal=options.compactMap { $0.destination?.bot }
         let shot=index<4 && (motion.shot || motion.ejected) ? Shot(old,new,clock):nil
-        let showing=missed==nil && shot==nil && victory<=0
+        let showing=visible && missed==nil && shot==nil && victory<=0
         var aim:(Cell,Cell,Bool)?
         var risk:Cell?
         if showing && index<4 {
@@ -101,7 +43,9 @@ struct Chamber<Labels:View>:View {
                 let p=new.bot+vectors[i]
                 guard let j=new.cubes.firstIndex(of:p) else { continue }
                 switch options[i] {
-                case .moved(let final) where final.bot==new.bot: aim=(p,final.cubes[j],true)
+                case .moved(let final) where final.bot==new.bot && room.tile(new.bot-vectors[i])=="#":
+                    let moving=final.cubes.indices.last(where:{final.cubes[$0] != new.cubes[$0]}) ?? j
+                    aim=(p,final.cubes[moving],true)
                 case .lost(let final): aim=(p,final.cubes[j],false)
                 case .fell: risk=p
                 default:break
@@ -111,6 +55,25 @@ struct Chamber<Labels:View>:View {
         var brush=Painter(ctx:context,u:u)
         let phase = clamp01(victory/1.45)
         let cliffs=isCliff(index)
+        func near(_ d:Cell) -> Bool {
+            camera.a*CGFloat(d.y)-camera.b*CGFloat(d.x)>0
+        }
+        func fieldImpact(_ p:Cell,_ d:Cell) -> Double {
+            let struck=blocked==p+d && (p==new.bot || new.cubes.contains(p))
+            var hit=0.0
+            if old.cubes != new.cubes {
+                for i in new.cubes.indices where old.cubes[i] != new.cubes[i] {
+                    let delta=new.cubes[i]-old.cubes[i]
+                    let heading=Cell(delta.x.signum(),delta.y.signum())
+                    if p==new.cubes[i] && d==heading {
+                        hit=max(hit,1-abs(clock-(shot==nil ? 0.94:0.865))*7)
+                    } else if p==new.bot && old.bot==new.bot && d+heading==Cell(0,0) {
+                        hit=max(hit,1-abs(clock-0.21)*6)
+                    }
+                }
+            }
+            return max(hit,struck ? flash:0)
+        }
         for p in camera.depth {
             let pt=camera.center(p)
             brush.x=pt.x
@@ -121,14 +84,17 @@ struct Chamber<Labels:View>:View {
             let dist=Double(abs(p.x-deck.exit.x)+abs(p.y-deck.exit.y))
             let light=max(0,1-abs(dist-phase*16)*0.55)
             brush.pillar(camera,p,new.active,max(pulse,phase>0 ? light:0))
-            if symbol=="#" {
+            if room.wall(p) {
                 let pending = shot.map { $0.offset(p)>$0.position } ?? false
                 if !new.rubble.contains(p) || (pending && !old.rubble.contains(p)) {
-                    brush.wall(camera,blocked==p ? flash:0)
+                    brush.wall(camera,symbol=="%",blocked==p ? flash:0)
                     if let (cube,_,safe)=aim, p==new.bot-(cube-new.bot) {
-                        brush.ring(safe ? warm:ink(0xff443a),0.65+wave*0.06,-0.75,0.065)
+                        brush.ring(safe ? warm:ink(0xff443a),0.65+wave*0.06,-0.98,0.065)
                     }
                 } else { brush.rubble() }
+            }
+            for d in vectors where room.field(p,d) && !near(d) {
+                brush.barrier(camera,d,time,fieldImpact(p,d))
             }
             if p==new.bot && showing {
                 for i in vectors.indices {
@@ -155,7 +121,7 @@ struct Chamber<Labels:View>:View {
                     brush.diamond(color,0.67,0)
                     brush.diamond(ink(0x29233c),0.47,0)
                     if new.wantsSignal(p,room) { brush.diamond(color,0.25,0) }
-                } else { brush.socket(new.cubes.contains(p)) }
+                } else { brush.socket((clock<0.855 ? old:new).cubes.contains(p)) }
             }
             if symbol=="E" {
                 brush.gate(powered)
@@ -170,31 +136,47 @@ struct Chamber<Labels:View>:View {
                 brush.ring(ice.opacity(0.55),0.24+wave*0.05,0,0.028)
             }
         }
-        let altitude=CGFloat(1-arrival)*u*2.1
+        func rise(_ p:Cell) -> CGFloat {
+            let delay=Double(p.x+p.y)*0.025
+            return CGFloat((1-eased((arrival-delay)*1.45))*(1.5+delay*6))*u
+        }
+        let altitude=rise(new.bot)
         for p in new.chips {
             let pt=camera.center(p)
             brush.x=pt.x
-            brush.y=pt.y+wave*u*0.12+altitude
+            brush.y=pt.y+wave*u*0.12+rise(p)
             brush.chip()
         }
         if let (from,to,safe)=aim {
             let at=camera.center(safe ? to:from)
             brush.x=at.x
-            brush.y=at.y+altitude
+            brush.y=at.y+rise(safe ? to:from)
             brush.lock(safe ? warm:ink(0xff443a),0.80+wave*0.065,safe ? 0:-0.53)
         }
-        for i in new.cubes.indices {
-            let p=new.cubes[i]
-            let a=camera.center(old.cubes[i]), b=camera.center(p)
-            let moving=old.cubes[i] != p
-            let start=old.cubes[i]
+        // A turn can reverse the order of two overlapping cubes. Sort
+        // their feet at the current instant, including a partial slide.
+        func travelFraction(_ i:Int) -> CGFloat {
+            let start=old.cubes[i], end=new.cubes[i]
+            if start==end { return 1 }
+            if let flight=shot { return flight.travel(start,end) }
             let pushed=old.bot != new.bot && new.bot==start
-            let accelerating=old.active && (12..<16).contains(index) && !pushed
-            let drift=old.drifting.contains(start) ? clock*(0.78+0.22*clock):clock*clock
-            let slide=accelerating ? drift : eased((clock-0.10)/0.84)
-            let progress=moving ? (shot?.travel(start,p) ?? CGFloat(slide)):1
+            if old.active && (12..<16).contains(index) && !pushed {
+                return CGFloat(old.drifting.contains(start) ? clock*(0.78+0.22*clock):clock*clock)
+            }
+            return CGFloat(eased((clock-0.10)/0.84))
+        }
+        let fractions=new.cubes.indices.map { travelFraction($0) }
+        func foot(_ i:Int) -> CGFloat {
+            let a=camera.center(old.cubes[i]).y
+            return a+(camera.center(new.cubes[i]).y-a)*fractions[i]
+        }
+        for i in new.cubes.indices.sorted(by:{ foot($0)<foot($1) }) {
+            let p=new.cubes[i], start=old.cubes[i]
+            let a=camera.center(start), b=camera.center(p)
+            let moving=start != p
+            let progress=fractions[i]
             brush.x=a.x+(b.x-a.x)*progress
-            brush.y=a.y+(b.y-a.y)*progress+altitude
+            brush.y=a.y+(b.y-a.y)*progress+rise(p)
             let out=motion.ejected && shot != nil && room.tile(p)==" "
             let wrapped=moving && index>=20 && index<28 && abs(start.x-p.x)+abs(start.y-p.y)>1
             if wrapped {
@@ -246,7 +228,7 @@ struct Chamber<Labels:View>:View {
                 brush.burst((clock-impact)/0.54,dx,dy)
             }
         }
-        if flash>0, let p=blocked, room.tile(p) != "#" {
+        if flash>0, let p=blocked, !room.wall(p), room.tile(p) != " " {
             let pt=camera.center(room.tile(p)==" " ? new.bot:p)
             brush.x=pt.x
             brush.y=pt.y
@@ -257,7 +239,7 @@ struct Chamber<Labels:View>:View {
         let distance=abs(old.bot.x-new.bot.x)+abs(old.bot.y-new.bot.y)
         let dropping=tier(index,new.bot) != tier(index,old.bot)
         let shifting=distance>1 && !dropping && index>=16
-        let pushing=old.cubes != new.cubes && !dropping
+        let pushing=old.cubes != new.cubes && !dropping && (index<4 || old.cubes.contains(new.bot))
         let ascent=CGFloat(eased((victory-0.18)/0.9))
         let fall:CGFloat = missed != nil ? min(1,travel*3) : (dropping ? CGFloat(sin(t*Double.pi)):0)
         let forward:CGFloat = (b.x-a.x)/max(u,abs(b.x-a.x))
@@ -284,7 +266,7 @@ struct Chamber<Labels:View>:View {
             brush.x += tx*u*min(1.7,gravity*2.7)
             brush.y += ty*camera.tilt*u*min(1.7,gravity*2.7) + gravity*gravity*size.height*0.78
             brush.u=u*(1-gravity*gravity)
-            if travel < 0.97 { brush.robot(new.active,pose) }
+            if brush.u>0.01 { brush.robot(new.active,pose) }
         } else if ascent<1 {
             let scale:CGFloat = shifting ? abs(2*travel-1):1
             if shifting || (recoil && distance>1) {
@@ -306,6 +288,17 @@ struct Chamber<Labels:View>:View {
                 let w = CGFloat(1-t)*0.24
                 brush.dot(warm,r*CGFloat(cos(theta)),-0.62-r+r*CGFloat(sin(theta)),w,w)
             }
+        }
+        // The near curtain passes in front of the cargo and the robot’s boots.
+        for (p,d) in deck.fields where near(d) {
+            let v=camera.center(p)
+            brush.x=v.x
+            brush.y=v.y+rise(p)
+            brush.barrier(camera,d,time,fieldImpact(p,d))
+        }
+        if recovery {
+            let veil = 1-eased(abs(time-motion.end)/0.23)
+            if veil>0 { context.fill(Path(CGRect(origin:.zero,size:size)),with:.color(night.opacity(veil))) }
         }
         if let _=missed {
             let f=sin(t*Double.pi)

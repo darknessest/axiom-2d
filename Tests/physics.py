@@ -15,12 +15,17 @@ def shift(i, step):
 
 
 class Arena:
-    def __init__(self, rows, linked):
+    def __init__(self, rows, linked, strip):
         source = "".join(rows)
         assert len(rows) == 7 and all(len(row) == 7 for row in rows)
         self.linked = linked
-        self.floor = {i for i, t in enumerate(source) if t not in '#X '}
+        self.floor = {i for i, t in enumerate(source) if t not in '#%X '}
         self.walls = {i for i, t in enumerate(source) if t == "#"}
+        self.cracked = {i for i, t in enumerate(source) if t == "%"}
+        x, y, side, length = strip
+        normal = MOVES[dict(north="U", south="D", east="R", west="L")[side]]
+        self.guards = {(int(x)+7*int(y)+k*(7 if abs(normal)==1 else 1), normal)
+                       for k in range(int(length))}
         self.gaps = {i for i, t in enumerate(source) if t == ' '}
         self.pads = {i for i, t in enumerate(source) if t in 'T*'}
         self.goal = source.index('E')
@@ -43,6 +48,8 @@ class Arena:
             resting = cubes - {q}
             while energy:
                 to = shift(tile, step)
+                if (tile, step) in self.guards or to in self.walls:
+                    break
                 if to < 0:
                     return
                 if to in resting:
@@ -56,7 +63,7 @@ class Arena:
                         return
                     energy -= 2
                 else:
-                    if to in self.walls - rubble:
+                    if to in self.cracked - rubble:
                         if energy < 2:
                             break
                         rubble = rubble | {to}
@@ -75,7 +82,7 @@ class Arena:
         if not (landings <= floor and landings.isdisjoint(others)):
             return
         if not self.linked and not changed:
-            q = shift(p, -step)
+            q = p if (p, -step) in self.guards else shift(p, -step)
             if q in self.gaps:
                 q = shift(q, -step)
             if q not in floor or q in cubes:
@@ -107,12 +114,15 @@ class Arena:
 def verify():
     path = Path(__file__).resolve().parent
     source = (path.parent / 'Sources' / 'Axiom' / 'Physics.swift').read_text()
-    rows = re.findall(r'^        "([ .#PBET*X]{7})",', source, re.MULTILINE)
+    rows = re.findall(r'^        "([ .#%PBET*X]{7})",', source, re.MULTILINE)
     assert len(rows) == 56
+    model = (path.parent / 'Sources' / 'Axiom' / 'Model.swift').read_text()
+    strips = re.findall(r'[(]([0-6]),([0-6]),(north|south|east|west),([1-7])[)]', model)
+    assert len(strips) == 36
     answers = (path / 'physics.txt').read_text().splitlines()
     assert len(answers) == 8
     for i, answer in enumerate(answers):
-        arena = Arena(rows[7*i:7*i+7], i >= 4)
+        arena = Arena(rows[7*i:7*i+7], i >= 4, strips[i if i < 4 else i+4])
         if i == 3:
             # One wall dissipates just enough energy to keep the cube
             # on the last floor tile. Removing it sends the cube over.

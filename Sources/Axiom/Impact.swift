@@ -1,47 +1,6 @@
 import SwiftUI
 import Foundation
 
-// Distance along a single line of impact drives the projectile, the instant
-// each barrier breaks, and the hand-off between colliding cubes.
-struct Shot {
-    let source:Cell
-    let direction:Cell
-    let distance:Double
-    let position:Double
-    let progress:Double
-
-    init?(_ old:Run,_ new:Run,_ t:Double) {
-        guard old.bot==new.bot, old.cubes != new.cubes,
-              let i=old.cubes.indices.first(where:{old.cubes[$0] != new.cubes[$0]}) else { return nil }
-        let delta=new.cubes[i]-old.cubes[i]
-        let d=Cell(delta.x.signum(),delta.y.signum())
-        source=old.bot+d
-        direction=d
-        var length=1
-        for j in old.cubes.indices where old.cubes[j] != new.cubes[j] {
-            let v=new.cubes[j]-(old.bot+d)
-            length=max(length,v.x*d.x+v.y*d.y)
-        }
-        distance=Double(length)
-        let elapsed=clamp01((t-0.135)/0.73)
-        // Friction dissipates the initial impulse. The last part of the
-        // travel is slower, with a little velocity left for the catch.
-        progress=elapsed*(1.72-0.72*elapsed)
-        position=Double(length)*progress
-    }
-    func offset(_ p:Cell) -> Double {
-        let v=p-source
-        return Double(v.x*direction.x+v.y*direction.y)
-    }
-    func impactTime(_ p:Cell) -> Double {
-        let q=clamp01(offset(p)/distance)
-        return 0.135+0.73*(1.72-sqrt(1.72*1.72-2.88*q))/1.44
-    }
-    func travel(_ a:Cell,_ b:Cell) -> CGFloat {
-        CGFloat(clamp01((position-offset(a))/max(1,offset(b)-offset(a))))
-    }
-}
-
 extension Painter {
     func rubble() {
         for j in 0..<7 {

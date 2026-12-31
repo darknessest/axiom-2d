@@ -12,10 +12,14 @@ struct Console:View {
     #if os(iOS)
     let frameSpacing = 1.0/60.0
     #else
-    let frameSpacing = 1.0/15.0
+    // Give the browser headroom behind the menu.
+    var frameSpacing:Double {
+        return panel==0 ? 1.0/24.0 : 1.0/12.0
+    }
     #endif
     @AppStorage("axiomSolved") var solved = 0
     @AppStorage("axiomMute") var mute = false
+    @AppStorage("axiomHaptics") var haptics = true
     @AppStorage("powerOnLeft") var leftDock = false
     @GestureState private var powerDrag:CGFloat = 0
     @State var index = 0
@@ -28,6 +32,7 @@ struct Console:View {
     @State var message = ""
     @State var orbit = Orbit()
     @State var motion = Motion()
+    @State var queue:[Motion] = []
     @State var entry = now()
     @State var blocked:Cell?
     @State var lastBlock = 0.0
@@ -43,11 +48,12 @@ struct Console:View {
         #endif
     }
     func arrive() {
-        entry=now()
         music(index,mute)
         #if os(iOS)
+        Feedback.shared.prepare()
         if !mute { Soundtrack.shared.arrive() }
         #endif
+        entry=now()
     }
     func show(_ destination:Int) {
         previousPanel=panel
@@ -61,12 +67,14 @@ struct Console:View {
         history = []
         message = ""
         show(0)
+        silenceImpacts()
+        queue=[]
         motion = Motion()
         orbit = Orbit()
         arrive()
     }
     func perform(_ steps:[Cell],target:Cell?=nil) {
-        guard !done && !committed else { return }
+        guard !done && !committed && motion.end-now()<0.66 else { return }
         blocked=nil
         var state=run
         var route=[state]
@@ -75,7 +83,7 @@ struct Console:View {
             let result=stepResult(index,state,d)
             if case let .fell(scene,direction) = result {
                 let timestamp=now()
-                motion=Motion(states:[state,scene],start:timestamp,duration:1.04,miss:direction)
+                enqueue(Motion(states:[state,scene],start:timestamp,duration:1.04,miss:direction))
                 history=[]
                 run=Run(room)
                 message=scene.cubes != state.cubes ? "Recoil sent you over the edge. Restarting." : "Missed the ledge. Restarting."
@@ -84,7 +92,7 @@ struct Console:View {
             }
             if case let .lost(scene) = result {
                 let timestamp=now()
-                motion=Motion(states:[state,scene],start:timestamp,duration:1.28,ejected:true)
+                enqueue(Motion(states:[state,scene],start:timestamp,duration:1.28,ejected:true))
                 history=[]
                 run=Run(room)
                 message="No magnet caught the cube. Restarting."
@@ -101,18 +109,24 @@ struct Console:View {
             let adjacent = target.map { $0-run.bot }
             let direction = steps.first ?? adjacent.flatMap { vectors.contains($0) ? $0:nil }
             let problem = obstruction(index,run,direction,target)
-            blocked=problem.point
+            let field = direction.flatMap { d -> Cell? in
+                if room.field(run.bot,d) { return run.bot+d }
+                let cube=run.bot+d
+                return run.cubes.contains(cube) && room.field(cube,d) ? cube+d:nil
+            }
+            playCue(field == nil ? .clamp:.shield,0,field == nil ? 0.38:0.95)
+            blocked=field ?? problem.point
             message=problem.reason
             lastBlock=now()
             return
         }
         history=prior
         run=state
-        let launched=index<4 && route[0].bot==state.bot && route[0].cubes != state.cubes
+        let launched=index<4 && route[0].bot==state.bot && route[0].cubes != state.cubes && room.tile(route[0].bot-steps[0])=="#"
         let drop=isCliff(index) && tier(index,route[0].bot) != tier(index,state.bot)
         let heavy=route[0].cubes != state.cubes
         let duration=launched ? 0.92 : drop ? 0.63 : heavy ? 0.43 : (route.count>2 ? 0.265:0.34)
-        motion=Motion(states:route,start:now(),duration:duration,shot:launched)
+        enqueue(Motion(states:route,start:now(),duration:duration,shot:launched))
         message=""
         if state.won(room) { solved=max(solved,index+1) }
     }
@@ -124,12 +138,12 @@ struct Console:View {
         perform(route(index,run,p),target:p)
     }
     func toggle() {
-        guard !done && !committed else { return }
+        guard !done && !committed && motion.end-now()<0.66 else { return }
         var next=run
         next.active.toggle()
         next.drifting=[]
         history.append(run)
-        motion=Motion(states:[run,next],start:now(),duration:0.38)
+        enqueue(Motion(states:[run,next],start:now(),duration:0.38))
         run=next
         message=""
         if next.won(room) { solved=max(solved,index+1) }
@@ -137,6 +151,8 @@ struct Console:View {
     func undo() {
         guard !done && !committed else { return }
         if let prior=history.popLast() {
+            silenceImpacts()
+            queue=[]
             motion=Motion(states:[run,prior],start:now())
             run=prior
         }
@@ -191,6 +207,7 @@ struct Console:View {
     }
 
     func layout(_ time:Double,_ size:CGSize) -> some View {
+        let current=queue.first(where:{ $0.end>time }) ?? motion
         let victory=done ? max(0,time-motion.end):0
         let amount=eased((victory-0.32)/0.68)
         let bottom=size.height/2-56
@@ -200,7 +217,7 @@ struct Console:View {
         let cover=opening ? phase : (previousPanel>0 ? 1-phase:0)
         return ZStack {
             Observatory(time:time,index:index,angle:orbit.angle(time),surge:sin(clamp01(victory/1.35)*Double.pi))
-            Chamber(index:index,run:run,motion:motion,angle:orbit.angle(time),time:time,entry:entry,
+            Chamber(index:index,run:run,motion:current,angle:orbit.angle(time),time:time,entry:entry,
                     victory:victory,flash:message.isEmpty || blocked == nil ? 0:1-clamp01((time-lastBlock)/0.78),
                     blocked:blocked,action:travel,turn:turn,step:{ move(orbit.direction($0)) }) {
                 ifTitle(time,size)
@@ -240,6 +257,7 @@ struct Console:View {
                 }
             }
         }.foregroundColor(paper).buttonStyle(.plain)
+        .onDisappear { silenceImpacts() }
         .onAppear {
             if !expanded {
                 if solved>4 { solved=min(36,solved+4) }

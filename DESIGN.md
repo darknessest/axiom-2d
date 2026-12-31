@@ -1,19 +1,19 @@
 # Axiom • field notes
 
-In First Impulse, tap the cube beside the robot. The wall at its back absorbs the recoil. The cube blasts through a barrier, crosses a gap and snaps onto a gold magnet. Walk onto the rubble. Try pushing the second cube without changing the law. This time there is nothing behind the robot to catch it.
+In First Impulse, tap the cube beside the robot. The ribbed steel wall at its back absorbs the recoil. The cube blasts through cracked concrete, crosses a gap and snaps onto a gold magnet. Walk onto the rubble. Try pushing the second cube without changing the law. This time there is nothing behind the robot to catch it.
 
 Axiom uses a turn-based grid with finite launch energy, momentum transfer and acceleration. Each room has one power. Open Field notes in the menu to learn about it. Tap the lightning button to apply the effect. Tap it again to restore ordinary physics. Drag the button left or right to dock it on your preferred side. The game remembers that choice. The power can affect the robot, a class of objects, or the entire room.
 
 ## How to play
 
-Tap a tile to walk along a clear route. Tap an adjacent cube to push. Drag horizontally to rotate the room. Swipe diagonally to take one step. The direction follows the slopes of the floor even after a turn. Restart restores the starting angle used in hints. Use diagonal swipes near edges or when a tide is running. Mint dots show possible robot landing positions. A long tap route stops if the chamber is solved. Open the upper-left menu for undo, restart and the native sound control. Undo works one step at a time, including each step of a tap route and each power change.
+Tap a tile to walk along a clear route. Tap an adjacent cube to push. Drag horizontally to rotate the room. Swipe diagonally to take one step. The direction follows the slopes of the floor even after a turn. Restart restores the starting angle used in hints. Use diagonal swipes near edges or when a tide is running. Mint dots show possible robot landing positions. A long tap route stops if the chamber is solved. Open the upper-left menu for undo, restart and the native sound and haptic controls. Undo works one step at a time, including each step of a tap route and each power change.
 
-All exposed edges allow a fall. The robot's red edge lights follow the selected power. Mint dots mark safe destinations, including a safe skip over a gap or a crossing through an active seam. Empty space ignores taps. Swipe to commit to a step. An adjacent cube tap commits to a push, including its recoil. A fall restarts the chamber and clears its undo history.
+Blue curtains between steel emitters hold the robot and flying cargo on the deck. They also absorb recoil. Unguarded edges allow a fall. The robot's red edge lights follow the selected power. Mint dots mark safe destinations, including a safe skip over a gap or a crossing through an active seam. Empty space ignores taps. Swipe to commit to a step. An adjacent cube tap commits to a push, including its recoil. A fall restarts the chamber and clears its undo history.
 
 ### Reciprocity
 
-* With a striped wall directly behind the robot, a push launches a cube. Gold brackets show the stopping tile. Red warns of a loss. A shot starts with five tiles of range. Breaking a wall or hitting a cube costs an extra tile. The first cube stops at contact and the next carries the remaining momentum. A shot can clear a single gap. Gold magnets stop the cube early, and friction can leave it on ordinary steel. A lost cube restarts the room.
-* Without a wall to brace against, an ordinary push kicks the robot backward. Recoil can clear one gap onto a safe tile. A red ring on the cube warns of a fatal kick.
+* With a ribbed steel wall directly behind the robot, a push launches a cube. Gold brackets show the stopping tile. Red warns of a loss. A shot starts with five tiles of range. Breaking a cracked panel or hitting a cube costs an extra tile. The first cube stops at contact and the next carries the remaining momentum. A shot can clear a single gap. Gold magnets stop the cube early, and friction can leave it on ordinary steel. A lost cube restarts the room.
+* Without steel or a field behind it, an ordinary push kicks the robot backward. Recoil can clear one gap onto a safe tile. A red ring on the cube warns of a fatal kick.
 * Follow Through replaces both moves with a one-tile push. The robot walks into the cube’s old spot. Undoing a successful shot also restores broken barriers.
 
 ### Other rooms
@@ -22,9 +22,13 @@ Orange blocks belong on diamond pads. Loose crystals are picked up by landing on
 
 ## Sound and motion
 
-The title appears briefly on entry with a soft metal chime. Gameplay has no persistent text. Each chamber has a quiet instrumental loop. The four original tracks rotate in a different order between chapters. In the upper-left menu, tap Sound on iOS to mute or resume. The app remembers your preference. Music uses the iOS ambient audio session, which respects silent mode. The cloud preview animates the same Swift scenes and runs without the iOS audio player.
+The robot and cargo cases use narrow highlights and dark silhouettes against the red shaft. Visual references include the maintenance spaces in [Remedy’s Control gallery](https://www.remedygames.com/games/control) and gameplay in [What is Control](https://store.steampowered.com/app/870780/). SwiftUI draws the original machinery and scenery.
 
-The maintenance robot scans the room with a narrow amber visor. Ordinary steps keep its feet on the deck. Pushes brace the arms, recoil slides the robot back and free falls accelerate toward the bottom of the shaft.
+A ventilation drone runs beneath the music. Steps, sliding metal, fractures, falls, mechanical catches and field strikes each have their own sound and haptic pattern. Turn either channel off independently in the menu. Haptic detail depends on device support.
+
+The title appears briefly on entry with a soft metal chime. Gameplay has no persistent text. Each chamber has a quiet instrumental loop. The four original tracks rotate in a different order between chapters. In the upper-left menu, tap Sound on iOS to mute or resume. The app remembers your preference. Music uses the iOS ambient audio session, which respects silent mode. The cloud preview animates the same Swift scenes and runs without native audio or vibration.
+
+The maintenance robot scans the room with a narrow amber visor. Ordinary steps keep its feet on the deck. Quick swipes queue behind the current step. Pushes brace the arms, recoil slides the robot back and free falls accelerate toward the bottom of the shaft.
 
 Finishing a room launches a ripple across the deck. An arrow appears at the bottom center to advance. The camera remains in place during the entire sequence.
 

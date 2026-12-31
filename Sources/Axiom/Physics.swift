@@ -1,7 +1,7 @@
 // MARK: Chapters 1 and 3. One switch applies to the whole scope.
 private func recoilRoom(_ title: String, _ hint: String, _ map: [String]) -> Room {
     Room(title: title, scope: "Player", law: "Follow Through",
-         tip: "Brace against stripes to launch. Impacts slow a cube. Gold catches it. Follow Through gives a short push.",
+         tip: "Brace against steel to launch. Shots break cracked panels. Gold catches the cube. Follow Through gives a short push.",
          hint: hint, map: map)
 }
 
@@ -16,7 +16,7 @@ let physicsRooms: [Room] = [
         "    ## ",
         "  #T.. ",
         "   B..E",
-        "#PB# T.",
+        "#PB% T.",
         "       ",
         "       ",
         "       ",
@@ -27,7 +27,7 @@ let physicsRooms: [Room] = [
         " .E..# ",
         "       ",
         " .#..# ",
-        " #PB..#",
+        " #PB..%",
         "  ..T  ",
     ]),
     recoilRoom("Chain Reaction", "Twice the void gives you a way back. The third time it keeps you.", [
@@ -41,7 +41,7 @@ let physicsRooms: [Room] = [
     ]),
     recoilRoom("The Far Side", "The broken wall steals just enough speed. The last push turns a corner.", [
         " ....ET",
-        "#.B#...",
+        "#.B%...",
         "  #....",
         "       ",
         "  #... ",
@@ -114,7 +114,9 @@ func launch(_ room:Room,_ state:Run,_ hit:Int,_ d:Cell) -> Step {
     var moving=hit
     var energy=5
     while energy>0 {
-        let p=next.cubes[moving]+d
+        let source=next.cubes[moving]
+        let p=source+d
+        if room.field(source,d) || room.tile(p)=="#" { break }
         if !p.inside {
             next.cubes[moving]=p+d+d
             return .lost(next)
@@ -134,7 +136,7 @@ func launch(_ room:Room,_ state:Run,_ hit:Int,_ d:Cell) -> Step {
             next.cubes[moving]=lip
             energy-=2
         } else {
-            if room.tile(p)=="#" && !next.rubble.contains(p) {
+            if room.tile(p)=="%" && !next.rubble.contains(p) {
                 if energy<2 { break }
                 next.rubble.insert(p)
                 energy-=1
@@ -165,6 +167,10 @@ func impulse(_ room:Room,_ state:Run,_ d:Cell) -> Step {
     next.cubes[hit]=target
     if state.active {
         next.bot=front
+    } else if room.field(state.bot,Cell(0,0)-d) {
+        // A field absorbs the recoil, leaving the robot in place. Only
+        // a solid backstop lets the robot transfer that energy to a shot.
+        next.bot=state.bot
     } else {
         // Recoil still clears one narrow gap if there is floor beyond it.
         let gap=room.tile(behind)==" "

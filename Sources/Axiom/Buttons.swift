@@ -21,6 +21,8 @@ struct Glyph:View {
             case "Hint": move(12,2);line(21,12);line(12,22);line(3,12);line(12,2);move(12,8);line(12,16)
             case "Grid":
                 for x:CGFloat in [3,14] { for y:CGFloat in [3,14] { move(x,y);line(x+7,y);line(x+7,y+7);line(x,y+7);line(x,y) } }
+            case "Haptics":
+                move(2,12);line(6,12);line(8,5);line(12,20);line(16,3);line(18,12);line(22,12)
             case "Power":
                 move(13,1);line(4,14);line(11,14);line(10,23);line(20,9);line(13,9);line(13,1)
             default:

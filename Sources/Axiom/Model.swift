@@ -15,6 +15,8 @@ struct Room {
     let hint: String
     private let tiles: [[Character]]
     let pads: [Cell]
+    fileprivate var guards:[Cell:Cell] = [:]
+    func field(_ p:Cell,_ d:Cell) -> Bool { guards[p] == d }
     init(title:String,scope:String,law:String,tip:String,hint:String,map:[String]) {
         self.title=title
         self.scope=scope
@@ -29,9 +31,10 @@ struct Room {
         }
         self.pads=switches
     }
-    // 7 rows. . floor, # low wall, space void, P bot, E exit, B cube, T socket, * cube on socket, X laser, + collectible
+    // 7 rows. . floor, # reinforced wall, % cracked wall, space void, P bot, E exit, B cube, T socket, * cube on socket, X laser, + collectible
     func tile(_ p:Cell) -> Character { p.inside ? tiles[p.y][p.x] : " " }
-    func open(_ p:Cell) -> Bool { tile(p) != " " && tile(p) != "#" && tile(p) != "X" }
+    func wall(_ p:Cell) -> Bool { tile(p) == "#" || tile(p) == "%" }
+    func open(_ p:Cell) -> Bool { tile(p) != " " && !wall(p) && tile(p) != "X" }
     func cells(_ symbol:Character) -> [Cell] {
         var result:[Cell]=[]
         for y in 0..<7 { for x in 0..<7 where tile(Cell(x,y)) == symbol { result.append(Cell(x,y)) } }
@@ -57,7 +60,34 @@ struct Run:Equatable {
     func won(_ room:Room) -> Bool { room.tile(bot) == "E" && powered(room) }
 }
 
-let rooms = Array(physicsRooms.prefix(4)) + cliffRooms + Array(physicsRooms.suffix(4)) + fieldRooms + geometryRooms + logicRooms
+// One field strip per room, in the same chapter order as the maps.
+// (start X, start Y, outward normal, length). A strip extends along the
+// positive axis perpendicular to its normal. Leave all powered routes clear.
+let rooms:[Room] = {
+    var result = Array(physicsRooms.prefix(4)) + cliffRooms + Array(physicsRooms.suffix(4))
+    result += fieldRooms + geometryRooms + logicRooms
+    let west=Cell(-1,0), east=Cell(1,0), north=Cell(0,-1), south=Cell(0,1)
+    let strips:[(Int,Int,Cell,Int)] = [
+        (1,3,south,2), (2,6,south,3), (1,0,north,3), (2,0,north,3),
+        (2,0,north,2), (1,0,west,2),  (0,0,north,3), (6,3,east,3),
+        (1,4,north,3), (2,2,south,3), (1,4,west,3),  (1,3,west,3),
+        (1,2,south,3), (1,4,west,2),  (6,4,east,3),  (4,0,north,3),
+        (3,1,north,3), (6,3,east,3),  (1,0,north,3), (0,1,west,3),
+        (2,6,north,2), (0,3,north,3), (1,3,east,3),  (2,0,east,1),
+        (5,1,east,3),  (5,0,east,3),  (5,0,east,3),  (4,0,north,2),
+        (5,1,east,3),  (1,5,south,3), (1,1,west,3),  (2,5,south,3),
+        (1,1,north,3), (1,2,west,3),  (2,1,north,3), (1,1,north,3)
+    ]
+    precondition(strips.count==result.count)
+    for (i,(x,y,d,length)) in strips.enumerated() {
+        for k in 0..<length {
+            let p=Cell(x+abs(d.y)*k,y+abs(d.x)*k)
+            precondition(result[i].open(p) && result[i].tile(p+d)==" ",result[i].title)
+            result[i].guards[p]=d
+        }
+    }
+    return result
+}()
 let chapters = ["Reciprocity","Free Fall","Linked Matter","Tidal Fields","Discontinuity","Seams","Reflection","Distance","Logic"]
 let vectors = [Cell(-1,0), Cell(0,-1), Cell(0,1), Cell(1,0)]
 
@@ -85,6 +115,7 @@ func stepTarget(_ index:Int,_ state:Run,_ d:Cell) -> Cell {
 
 func stepResult(_ index:Int, _ state:Run, _ d:Cell) -> Step {
     let room = rooms[index]
+    if room.field(state.bot,d) { return .blocked }
     var next: Run
     if index < 4 { return impulse(room,state,d) }
     if isCliff(index) {
@@ -153,8 +184,10 @@ func obstruction(_ index:Int,_ state:Run,_ direction:Cell?,_ tap:Cell?) -> Obstr
     let d=direction ?? Cell(0,0)
     let p=direction == nil ? (tap ?? start):stepTarget(index,state,d)
     let symbol=room.tile(p)
-    if symbol=="#" && !state.rubble.contains(p) {
-        return Obstruction(p,index<4 ? "Stand with your back to stripes to fire a cube." : "Striped blocks are solid walls.")
+    if room.field(start,d) { return Obstruction(start,"A containment field seals this edge.") }
+    if room.wall(p) && !state.rubble.contains(p) {
+        if symbol=="%" { return Obstruction(p,"A launched cube can break this cracked panel.") }
+        return Obstruction(p,index<4 ? "Brace against reinforced steel to launch a cube." : "Reinforced steel stops movement.")
     }
     if symbol=="X" { return Obstruction(p,"The red cross marks a live hazard.") }
     if symbol==" " { return Obstruction(p,"Open edge. A step here would drop you.") }
@@ -166,8 +199,10 @@ func obstruction(_ index:Int,_ state:Run,_ direction:Cell?,_ tap:Cell?) -> Obstr
             }
         }
         let target=(20..<28).contains(index) ? geometryStep(p,d,index-20,state.active):p+d
+        if room.field(p,d) { return Obstruction(p,"The field stops the cube.") }
         if !state.open(room,target) {
-            let why=room.tile(target)=="#" ? "A wall blocks the cube." : "The cube needs a clear tile beyond it."
+            let why=room.tile(target)=="%" ? "A short push cannot break a cracked panel." :
+                room.wall(target) ? "Reinforced steel stops the cube." : "The cube needs a clear tile beyond it."
             return Obstruction(room.tile(target)==" " ? p:target,why)
         }
         if state.cubes.contains(target) { return Obstruction(target,"Another cube blocks the push.") }

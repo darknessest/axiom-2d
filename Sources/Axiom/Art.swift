@@ -47,52 +47,72 @@ struct Painter {
         diamond(top,w,z)
     }
     func socket(_ full:Bool) {
-        diamond(warm,0.91,0)
-        diamond(ink(0x5e4433),0.8,0)
-        diamond(ink(0xffaa34),0.54,0)
-        diamond(ink(0x44333b),0.43,0)
-        glow(warm,0,0,2.1,1.2)
-        if full { diamond(ice,0.96,0) }
+        let c=full ? ice:warm
+        diamond(ink(0x282728),0.94,0)
+        diamond(c,0.84,0)
+        diamond(ink(0x544736),0.735,0)
+        diamond(ink(0x292a28),0.57,0)
+        ring(c,0.303,0,0.053)
+        for side:CGFloat in [-1,1] {
+            line(c,0.066,side*0.68,0,side*0.40,0)
+            line(c,0.048,0,side*0.37,0,side*0.22)
+        }
+        glow(c,0,0,1.52,0.85)
     }
     func crate(_ camera:Camera,_ full:Bool) {
-        let c = full ? ice:warm
-        let dark=ink(0x262528), metal=ink(0x535154)
-        let pts=camera.corners(0.74)
-        slab(pts,-0.83,0.84,ink(0xaba395),metal,dark)
-        slab(camera.corners(0.67),-0.842,0,dark,c,c)
-        slab(camera.corners(0.53),-0.85,0,c,c,c)
-        slab(camera.corners(0.34),-0.86,0,full ? ink(0xb9fff1):ink(0xffdd95),c,c)
+        let light=full ? ice:ink(0xffba52)
+        let dark=ink(0x141719), metal=ink(0x4c5050)
+        let paint=full ? ink(0x35736c):ink(0xbb681e)
+        let pts=camera.corners(0.745)
+        slab(pts,-0.83,0.84,ink(0xb7b5a7),metal,ink(0x2d3031))
+        slab(camera.corners(0.685),-0.842,0,dark,dark,dark)
+        slab(camera.corners(0.605),-0.85,0,paint,dark,dark)
+        slab(camera.corners(0.44),-0.86,0,light,dark,dark)
+        slab(camera.corners(0.359),-0.865,0,dark,dark,dark)
+        slab(camera.corners(0.277),-0.87,0,metal,dark,dark)
         for i in 0...3 {
             let a=pts[i], b=pts[(i+1)%4]
+            let dx=b.x-a.x,dy=b.y-a.y
+            dot(ink(0xece7cc),a.x*0.82,a.y*0.82-0.865,0.06,0.05)
             if a.x<=b.x { continue }
-            for j in 0...1 {
-                let t:CGFloat=j==0 ? 0.08:0.15
-                let l=a.x*(1-t)+b.x*t, r=b.x*(1-t)+a.x*t
-                let ly=a.y*(1-t)+b.y*t, ry=b.y*(1-t)+a.y*t
-                poly(j==0 ? ink(0x1d1b1b):c,l,ly-0.83+t,r,ry-0.83+t,r,ry-t,l,ly-t)
+            // Recessed powder-coated side panels and load-bearing rails.
+            let lit=a.y>b.y
+            func panel(_ color:Color,_ inset:CGFloat,_ top:CGFloat,_ bottom:CGFloat) {
+                let x=a.x+dx*inset,y=a.y+dy*inset
+                let l=b.x-dx*inset,r=b.y-dy*inset
+                poly(color,x,y-top,l,r-top,l,r-bottom,x,y-bottom)
             }
-            for k:CGFloat in [0.34,0.5,0.66] {
-                let x=a.x+(b.x-a.x)*k, y=a.y+(b.y-a.y)*k
-                line(dark,0.052,x,y-0.54,x,y-0.28)
+            panel(dark,0.062,0.782,0.067)
+            panel(lit ? paint:paint.opacity(0.69),0.125,0.658,0.138)
+            panel(light,0.128,0.72,0.641)
+            panel(dark,0.3,0.55,0.40)
+            panel(ink(0x989685),0.335,0.54,0.50)
+            panel(dark.opacity(0.53),0.125,0.235,0.179)
+            line(lit ? ink(0xe7d9bb):ink(0x82766c),0.026,a.x,a.y-0.824,b.x,b.y-0.824)
+            for k:CGFloat in [0.09,0.91] {
+                let x=a.x+dx*k, y=a.y+dy*k
+                line(metal,0.058,x,y-0.768,x,y-0.07)
+                line(ink(0xbfb8a6),0.036,x,y-0.755,x,y-0.66)
             }
         }
-        glow(c,0,-0.75,1.8,1.2)
+        glow(light,0,-0.86,1.24,0.65)
     }
     func gate(_ powered:Bool) {
-        let light = powered ? ice:violet
-        block(0.87,-0.1,0.16,light,ink(0x493790),ink(0x302762))
-        diamond(ink(0x211c47),0.77,-0.1)
-        for i in 0...9 {
-            let b = CGFloat(i)*0.14
-            poly(light.opacity(Double(10-i)*0.017),-0.59,-b,0.59,-b,0.59,-b-0.15,-0.59,-b-0.15)
+        let light=powered ? ice:violet
+        let steel=ink(0x282a31)
+        block(0.87,-0.1,0.16,ink(0xb2b0a7),ink(0x48484c),steel)
+        diamond(steel,0.77,-0.1)
+        ring(light,0.50,-0.12,0.065)
+        ring(ink(0x080a0c),0.36,-0.12,0.088)
+        for side:CGFloat in [-1,1] {
+            let k=side*0.55
+            line(steel,0.115,k,-0.12,k,-1.23)
+            line(ink(0x868883),0.044,k-0.031,-0.15,k-0.031,-1.20)
+            line(light,0.046,k-side*0.056,-0.16,k-side*0.056,-1.16)
+            poly(light,0,-1.20,side*0.258,-1.0,side*0.258,-0.90,0,-1.095)
         }
-        dot(light,0,-0.12,1.19,0.64)
-        dot(ink(0x393263),0,-0.12,0.94,0.47)
-        glow(light,0,-0.65,2.4,2.7)
-        for a:CGFloat in [-1,1] {
-            poly(light,a*0.5,-0.12,a*0.54,-0.12,a*0.54,-1.23,a*0.5,-1.23)
-            poly(light,0,-1.27,a*0.34,-0.97,a*0.34,-0.81,0,-1.1)
-        }
+        poly(light.opacity(powered ? 0.26:0.11),-0.48,-0.115,0.48,-0.115,0.48,-1.16,-0.48,-1.16)
+        glow(light,0,-0.65,1.62,2.38)
     }
     func chip() {
         glow(warm,0,-0.54,1.5,2)
