@@ -98,29 +98,4 @@ struct Painter {
         poly(ink(0xfff7ce),0,-1.08,-0.32,-0.61,0,-0.53)
         poly(ink(0xe97f1d),0,-0.53,0,-0.12,0.32,-0.61)
     }
-    func bot(_ active:Bool) {
-        let lamp = active ? ice:ink(0x6fdcff)
-        let trim = ink(0x101c34)
-        dot(ink(0x06102a,0.6),0,0.09,1.48,0.67)
-        for a:CGFloat in [-1,1] {
-            dot(trim,a*0.24,-0.05,0.42,0.48)
-            dot(ink(0xa6c0dc),a*0.24,-0.08,0.34,0.29)
-            dot(trim,a*0.45,-0.49,0.31,0.5)
-            dot(paper,a*0.46,-0.55,0.25,0.35)
-        }
-        dot(trim,0,-0.55,0.88,0.87)
-        dot(paper,0,-0.55,0.76,0.67)
-        dot(lamp,0,-0.5,0.21,0.2)
-        poly(trim,-0.23,-1.45,-0.33,-1.97,-0.25,-1.97,-0.15,-1.45)
-        dot(lamp,-0.29,-1.99,0.22,0.22)
-        glow(lamp,-0.29,-1.99,0.8,0.8)
-        dot(trim,0,-1.19,1.44,1.21)
-        dot(ink(0xb3cce4),0,-1.23,1.33,1.07)
-        dot(paper,-0.04,-1.31,1.26,0.94)
-        dot(trim,0.1,-1.13,1.07,0.68)
-        for a:CGFloat in [-1,1] {
-            dot(lamp,0.1+a*0.2,-1.13,0.12,0.27)
-        }
-        glow(lamp,0.1,-1.13,1.1,0.7)
-    }
 }

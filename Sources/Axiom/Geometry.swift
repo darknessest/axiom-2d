@@ -83,7 +83,7 @@ let geometryRooms: [Room] = [
 
 // The bot and the cube traverse the same directed edge rule. Applying a
 // mirrored step twice restores the transverse coordinate, including on a push.
-private func geometryStep(_ from: Cell, _ d: Cell, _ index: Int, _ active: Bool) -> Cell {
+func geometryStep(_ from: Cell, _ d: Cell, _ index: Int, _ active: Bool) -> Cell {
     var p = from + d
     guard active else { return p }
 

@@ -16,6 +16,8 @@ struct Console:View {
     #endif
     @AppStorage("axiomSolved") var solved = 0
     @AppStorage("axiomMute") var mute = false
+    @AppStorage("powerOnLeft") var leftDock = false
+    @GestureState private var powerDrag:CGFloat = 0
     @State var index = 0
     @State var run = Run(rooms[0])
     @State var history:[Run] = []
@@ -25,6 +27,7 @@ struct Console:View {
     @State var orbit = Orbit()
     @State var motion = Motion()
     @State var entry = now()
+    @State var blocked:Cell?
     @State var lastBlock = 0.0
     @AppStorage("expandedCampaign") var expanded = false
     var falling:Bool { motion.miss != nil && now() < motion.end }
@@ -49,8 +52,9 @@ struct Console:View {
         entry = now()
         music(i,mute)
     }
-    func perform(_ steps:[Cell]) {
+    func perform(_ steps:[Cell],target:Cell?=nil) {
         guard !done && !falling else { return }
+        blocked=nil
         var state=run
         var route=[state]
         var prior=history
@@ -72,28 +76,26 @@ struct Console:View {
             if next.won(room) { break }
         }
         if route.count<2 {
-            message="Blocked. Try a different angle or power."
+            let adjacent = target.map { $0-run.bot }
+            let direction = steps.first ?? adjacent.flatMap { vectors.contains($0) ? $0:nil }
+            let problem = obstruction(index,run,direction,target)
+            blocked=problem.point
+            message=problem.reason
             lastBlock=now()
             return
         }
         history=prior
         run=state
-        motion=Motion(states:route,start:now(),duration:isCliff(index) && tier(index,route[0].bot) != tier(index,state.bot) ? 0.57 : (route.count>2 ? 0.16:0.26))
+        motion=Motion(states:route,start:now(),duration:isCliff(index) && tier(index,route[0].bot) != tier(index,state.bot) ? 0.57 : (route.count>2 ? 0.265:0.36))
         message=""
         if state.won(room) { solved=max(solved,index+1) }
     }
     func move(_ d:Cell) { perform([d]) }
     func travel(_ p:Cell) {
         if done || p==run.bot { return }
-        if isCliff(index) {
-            for d in vectors where room.tile(run.bot+d) == " " {
-                if p == run.bot+d || p == run.bot+d+d || p == run.bot+d+d+d {
-                    perform([d])
-                    return
-                }
-            }
-        }
-        perform(route(index,run,p))
+        // A tap must hit a tile. Only a deliberate swipe can miss an open cliff.
+        guard room.tile(p) != " " else { return }
+        perform(route(index,run,p),target:p)
     }
     func toggle() {
         guard !done && !falling else { return }
@@ -120,7 +122,7 @@ struct Console:View {
         case 0...3: return "Move with the cube instead of recoiling."
         case 4...7: return "Push one cube to move them all."
         case 8...11: return "Pull every cube one tile per step."
-        case 12...15: return "Leap over the next tile."
+        case 12...15: return "Skip the next tile."
         case 16...17: return "Cross to the opposite edge."
         case 18...19: return "Mirror your position across the seam."
         case 20...21: return "Flip rows on sideways steps."
@@ -204,9 +206,11 @@ struct Console:View {
                     Text(objective).font(.headline)
                     Text("MOVEMENT").font(mono(13)).foregroundColor(ice)
                     Text("Swipe diagonally to step. Drag horizontally to turn the room. Tap a floor tile to walk or an adjacent cube to push. Undo and restart are in the menu. Hints use the starting angle.")
+                    Text("Striped blocks are solid walls. A pale rim keeps you on the floor. Mint dots mark possible destinations.")
                     Text("POWER").font(mono(13)).foregroundColor(accent)
                     Text(room.law).font(.title2).bold()
                     Text(room.tip)
+                    Text("Tap the lightning button to change the power. Drag it left or right to swap sides.")
                     if isCliff(index) { Text("Swipe toward an edge to drop. Mint rings show safe landings. Red edges lead to a fall. Turn the room if a platform is hidden.").foregroundColor(warm) }
                     else { Text(index < 28 ? "Docked cubes turn mint. The purple exit turns mint when it’s ready." : "Mint outlines mark satisfied pads. The exit turns mint when all pads agree.") }
                     if reveal { Text(room.hint).foregroundColor(warm) }
@@ -217,42 +221,58 @@ struct Console:View {
     }
     func heading(_ time:Double) -> some View {
         VStack(spacing:6) {
-            HStack(spacing:8) {
-                roundKey("Chambers",{panel=1})
-                Spacer(minLength:0)
-                Text(digits(index+1)+"   /   "+chapters[index/4].uppercased()).font(mono(12))
-                    .foregroundColor(ink(0xff8879)).lineLimit(1).minimumScaleFactor(0.65)
-                Spacer(minLength:0)
-                roundKey("Help",{panel=2;reveal=false})
-            }
-            Text(room.title.uppercased()).font(.system(size:29,weight:.heavy)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(digits(index+1)+"   /   "+chapters[index/4].uppercased()).font(mono(12))
+                .foregroundColor(ink(0xff8879)).lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal,48).frame(height:44)
+            Text(room.title.uppercased()).font(.system(size:29,weight:.heavy)).allowsHitTesting(false).lineLimit(1).minimumScaleFactor(0.7)
             Text(message.isEmpty || time-lastBlock>2.5 ? objective:message)
                 .font(.system(size:14,weight:.medium)).foregroundColor(ink(0xe5dede))
-                .multilineTextAlignment(.center).lineLimit(2).frame(height:34)
+                .multilineTextAlignment(.center).lineLimit(2).frame(height:34).allowsHitTesting(false)
         }
     }
 
-    func power(_ time:Double) -> some View {
-        let pulse = motion.states.first?.active != run.active && !motion.states.isEmpty ? sin(clamp01((time-motion.start)/0.38)*Double.pi):0
-        return VStack(spacing:8) {
-            HStack(spacing:12) {
-
-                Button(action:toggle) {
-                    HStack(spacing:6) {
-                        Glyph(shape:"Power")
-                        Text(run.active ? "End "+room.law : room.law)
-                            .font(.system(size:16,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.68)
-                    }.padding(.horizontal,12).frame(maxWidth:246).frame(height:54)
-                        .background(RoundedRectangle(cornerRadius:9).fill(run.active ? ink(0x195954):ink(0x232226)))
-                        .overlay(RoundedRectangle(cornerRadius:9).stroke(run.active ? accent:paper.opacity(0.6),lineWidth:run.active ? 2:1.2))
-                        .shadow(color:accent.opacity(run.active ? 0.45:0.0),radius:12)
-                        .scaleEffect(CGFloat(1-0.045*pulse))
-                }
-
-            }
+    func caption(_ width:CGFloat) -> some View {
+        VStack(alignment:.leading,spacing:4) {
+            Text(run.active ? "End "+room.law : room.law)
+                .font(.system(size:17,weight:.semibold)).foregroundColor(run.active ? accent:paper)
+                .lineLimit(1).minimumScaleFactor(0.7)
             Text(effect).font(.system(size:13,weight:.medium)).foregroundColor(ink(0xe5dede))
-                .multilineTextAlignment(.center).lineLimit(2).frame(height:32)
-        }
+                .fixedSize(horizontal:false,vertical:true)
+        }.frame(width:max(1,width-76),alignment:.leading)
+            .offset(x:leftDock ? 38:-38)
+            .opacity(abs(powerDrag)>12 ? 0.25:1)
+            .allowsHitTesting(false)
+    }
+
+    func power(_ time:Double,_ width:CGFloat,_ center:CGFloat,_ bottom:CGFloat,_ amount:Double) -> some View {
+        let pulse = motion.states.first?.active != run.active && !motion.states.isEmpty ? sin(clamp01((time-motion.start)/0.38)*Double.pi):0
+        let travel = max(0,width-60)
+        let x = min(travel,max(0,(leftDock ? 0:travel)+powerDrag))
+        return ZStack {
+                Circle().fill(run.active ? ink(0x135654):ink(0x252327))
+                Circle().stroke(run.active ? accent:paper.opacity(0.65),lineWidth:1.6)
+                Circle().stroke(accent.opacity(0.28+pulse*0.4),lineWidth:1)
+                    .frame(width:48,height:48)
+                Glyph(shape:"Power")
+            }
+            .frame(width:60,height:60)
+            .contentShape(Circle())
+            .shadow(color:accent.opacity(run.active ? 0.42:0.06),radius:12)
+            .scaleEffect(CGFloat(1-0.06*pulse))
+            .gesture(DragGesture(minimumDistance:0,coordinateSpace:.global)
+                .updating($powerDrag) { value,state,_ in state=value.translation.width }
+                .onEnded { v in
+                    let delta=v.translation
+                    if abs(delta.width)<9 && abs(delta.height)<9 { toggle() }
+                    else if abs(delta.width)>28 {
+                        withAnimation(.easeOut(duration:0.18)) { leftDock=delta.width<0 }
+                    }
+                })
+            .accessibilityLabel(run.active ? "End "+room.law : room.law)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { toggle() }
+            .opacity(1-amount).allowsHitTesting(!done)
+            .offset(x:center+x-travel/2,y:bottom)
     }
 
     var finished:some View {
@@ -264,44 +284,33 @@ struct Console:View {
             }
         }
     }
-    func console(_ time:Double,_ victory:Double,_ wide:Bool) -> some View {
-        let amount = eased((victory-0.32)/0.68)
-        return VStack(spacing:6) {
-            Text("SWIPE DIAGONALLY   /   DRAG TO TURN")
-                .font(mono(11)).foregroundColor(muted).lineLimit(1).minimumScaleFactor(0.7)
-                .frame(height:24).opacity(1-amount)
-            ZStack {
-                power(time).opacity(1-amount).allowsHitTesting(!done)
-                if victory>0.32 {
-                    finished.opacity(amount).offset(y:CGFloat(14*(1-amount))).allowsHitTesting(amount>0.7)
-                }
-            }.frame(height:96)
-        }
-    }
-    func scene(_ time:Double,_ victory:Double) -> some View {
-        Chamber(index:index,run:run,motion:motion,angle:orbit.angle(time),time:time,entry:entry,
-                victory:victory,shake:clamp01((time-lastBlock)/0.34),action:travel,turn:turn,step:{ move(orbit.direction($0)) })
-    }
     func layout(_ time:Double,_ size:CGSize) -> some View {
-        let wide=size.width>590 && size.width>size.height*1.14
+        let wide=wideRoom(size)
+        let width=wide ? 258:min(size.width-40,460)
         let victory = done ? max(0,time-motion.end):0
+        let amount = eased((victory-0.32)/0.68)
+        let center:CGFloat=wide ? (size.width-width)/2-16:0
+        let top=30-size.height/2
+        let bottom=size.height/2-50
+        // Text sits behind the full-screen gesture surface. Only the three
+        // small controls above it need to receive their own touches.
         return ZStack {
             Observatory(time:time,index:index,angle:orbit.angle(time),surge:sin(clamp01(victory/1.35)*Double.pi))
-            if wide {
-                HStack(spacing:0) {
-                    scene(time,victory)
-                    VStack(spacing:6) {
-                        heading(time)
-                        Spacer(minLength:0)
-                        console(time,victory,true)
-                    }.padding(.vertical,8).frame(width:290).padding(.horizontal,14)
+            Chamber(index:index,run:run,motion:motion,angle:orbit.angle(time),time:time,entry:entry,
+                    victory:victory,flash:message.isEmpty || blocked == nil ? 0:1-clamp01((time-lastBlock)/0.78),
+                    blocked:blocked,action:travel,turn:turn,step:{ move(orbit.direction($0)) }) {
+                ZStack {
+                    heading(time).frame(width:width,height:128,alignment:.top)
+                        .offset(x:center,y:top+42)
+                    caption(width).opacity(1-amount).offset(x:center,y:bottom)
                 }
-            } else {
-                VStack(spacing:0) {
-                    heading(time).padding(.horizontal,18).padding(.top,6)
-                    scene(time,victory)
-                    console(time,victory,false).frame(maxWidth:430).padding(.horizontal,18).padding(.bottom,10)
-                }
+            }
+            roundKey("Chambers",{panel=1}).offset(x:center-width/2+22,y:top)
+            roundKey("Help",{panel=2;reveal=false}).offset(x:center+width/2-22,y:top)
+            power(time,width,center,bottom,amount)
+            if victory>0.32 {
+                finished.frame(width:width).opacity(amount)
+                    .offset(x:center,y:bottom+CGFloat(14*(1-amount))).allowsHitTesting(amount>0.7)
             }
         }
     }

@@ -100,3 +100,62 @@ func route(_ index:Int, _ state:Run, _ target:Cell) -> [Cell] {
     }
     return []
 }
+
+struct Obstruction {
+    let point:Cell
+    let reason:String
+    init(_ point:Cell,_ reason:String) { self.point=point; self.reason=reason }
+}
+
+// Follow the same destination rules as the step, then identify which body
+// couldn't move. A free tile behind the cube is not enough for a recoil.
+func obstruction(_ index:Int,_ state:Run,_ direction:Cell?,_ tap:Cell?) -> Obstruction {
+    let room=rooms[index]
+    let start=state.bot
+    let d=direction ?? Cell(0,0)
+    func destination(_ p:Cell) -> Cell {
+        if (20..<28).contains(index) {
+            return geometryStep(p,d,index-20,state.active)
+        }
+        if (16..<20).contains(index) && state.active { return p+d+d }
+        return p+d
+    }
+    let p=direction == nil ? (tap ?? start):destination(start)
+    let symbol=room.tile(p)
+    if symbol=="#" { return Obstruction(p,"Striped blocks are solid walls.") }
+    if symbol=="X" { return Obstruction(p,"The red cross marks a live hazard.") }
+    if symbol==" " {
+        if (16..<20).contains(index) && state.active {
+            return Obstruction(p,"Your second step would land in a gap.")
+        }
+        if (20..<24).contains(index) && !p.inside && !state.active {
+            return Obstruction(p,"Activate "+room.law+" to cross the rim.")
+        }
+        return Obstruction(p,"No floor there. The rim stops you.")
+    }
+    if state.cubes.contains(p) {
+        if direction == nil { return Obstruction(p,"Stand next to the cube to push it.") }
+        if (8..<12).contains(index) && state.active {
+            for cube in state.cubes where !room.open(cube+d) {
+                return Obstruction(cube,"A linked cube is blocked. Unlink to move one.")
+            }
+        }
+        let target=(20..<28).contains(index) ? destination(p):p+d
+        if !room.open(target) {
+            let why=room.tile(target)=="#" ? "A wall blocks the cube." : "The cube needs a clear tile beyond it."
+            return Obstruction(room.tile(target)==" " ? p:target,why)
+        }
+        if state.cubes.contains(target) { return Obstruction(target,"Another cube blocks the push.") }
+        if index<4 && !state.active {
+            let behind=start-d
+            let landing=room.tile(behind)==" " ? behind-d:behind
+            return Obstruction(room.tile(landing)==" " ? behind:landing,"No room to recoil. Try Follow Through.")
+        }
+        return Obstruction(p,"Push from another side of the cube.")
+    }
+    if isCliff(index) { return Obstruction(p,"Stand at the edge and swipe toward the landing.") }
+    if (12..<16).contains(index) && state.active {
+        return Obstruction(p,"Swipe one step at a time while the cubes drift.")
+    }
+    return Obstruction(p,"No walking route. Try "+room.law+".")
+}

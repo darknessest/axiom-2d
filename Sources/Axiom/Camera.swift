@@ -21,6 +21,8 @@ struct FlightDeck {
 }
 let decks = rooms.map { FlightDeck($0) }
 
+func wideRoom(_ size:CGSize) -> Bool { size.width>590 && size.width>size.height*1.14 }
+
 // Orthographic camera. Unit vectors are the projected local tile axes.
 struct Camera {
     let index:Int
@@ -50,21 +52,30 @@ struct Camera {
             let dz = -bx*CGFloat(l.x-r.x)+ax*CGFloat(l.y-r.y)
             return dz < 0
         }
-        let tall = size.height > size.width*1.1
+        let wide=wideRoom(size)
+        let viewWidth=wide ? size.width-286 : size.width
+        let viewHeight=wide ? size.height : max(100,size.height-192)
+        let tall = viewHeight > viewWidth*1.1
         tilt = tall ? 0.64:0.55
         let w = max(9.8,right-left+2.42)
         let h = (front-back)*tilt+5.0
-        unit = max(1,min(size.width/w,size.height/h))
+        unit = max(1,min(viewWidth/w,viewHeight/h))
         a=ax
         b=bx
-        cx=size.width/2 - unit*(left+right)*0.5
-        cy=size.height/2 - unit*(front+back)*0.5*tilt - unit*0.15
+        cx=viewWidth/2 - unit*(left+right)*0.5
+        cy=size.height/2 + (wide ? 0:18) - unit*(front+back)*0.5*tilt - unit*0.15
     }
     func center(_ p:Cell) -> CGPoint {
         let x=CGFloat(p.x), y=CGFloat(p.y)
         return CGPoint(x:cx+unit*(a*x+b*y),y:cy+unit*tilt*(-b*x+a*y+CGFloat(tier(index,p))*4.8))
     }
     func pick(_ pt:CGPoint, _ run:Run) -> Cell {
+        // The top of a raised wall projects above its footprint.
+        // Match taps on the raised face before projecting onto the floor.
+        for p in depth.reversed() where rooms[index].tile(p) == "#" {
+            let v=center(p)
+            if abs(pt.x-v.x)+abs(pt.y-v.y+0.72*unit)/tilt < unit*0.81 { return p }
+        }
         if isCliff(index) {
             for p in depth.reversed() {
                 let v=center(p)
@@ -110,7 +121,7 @@ extension Painter {
         let r = CGRect(x:x-u*radius,y:y+u*(z-radius*0.53),width:u*radius*2,height:u*radius*1.06)
         ctx.stroke(Path(ellipseIn:r),with:.color(c),lineWidth:u*thickness)
     }
-    func pillar(_ camera:Camera,_ p:Cell,_ wall:Bool,_ live:Bool,_ pulse:Double) {
+    func pillar(_ camera:Camera,_ p:Cell,_ live:Bool,_ pulse:Double) {
         let id = (p.x*7+p.y*11)%5
         let height:CGFloat = isCliff(camera.index) ? 0.62+CGFloat(id)*0.2 : CGFloat(id)*0.45+1.25
         let rim = live ? ice : ink(0xff6555)
@@ -132,14 +143,33 @@ extension Painter {
         slab(camera.corners(0.98),0,0.065,border,ink(0x8e8a88),ink(0x655d5a))
         slab(camera.corners(0.942),-0.005,0,ink(id==2 ? 0x8a8988:0x78787a),ice,ice)
         if pulse>0 { slab(camera.corners(0.94),-0.007,0,ice.opacity(pulse*0.6),ice,ice) }
-        if wall {
-            slab(camera.corners(0.96),-0.63,0.66,ink(0x666163),ink(0x373638),ink(0x211f23))
-            slab(camera.corners(0.91),-0.635,0,ink(0x393839),ice,ice)
-            slab(camera.corners(0.68),-0.648,0.02,ink(0x444345),ice,ice)
-            for i in -1...1 {
-                let x=CGFloat(i)*0.14
-                line(ink(0x1a181b),0.065,x-0.17,-0.75+x*0.6,x+0.17,-0.55+x*0.6)
-            }
+    }
+    // Thin metal rim marks the sealed perimeter. Only open Free Fall edges
+    // have no guard. The seam lights up when its opposite tile is connected.
+    func guardEdge(_ camera:Camera,_ direction:Cell,_ color:Color,_ width:CGFloat) {
+        let nx = camera.a*CGFloat(direction.x)+camera.b*CGFloat(direction.y)
+        let ny = -camera.b*CGFloat(direction.x)+camera.a*CGFloat(direction.y)
+        let x=0.46*nx, y=0.46*ny*camera.tilt
+        let dx=0.423*ny, dy=0.423*nx*camera.tilt
+        line(color,width,x-dx,y+dy,x+dx,y-dy)
+    }
+
+    func wall(_ camera:Camera,_ highlighted:Double) {
+        let steel=ink(0x171719)
+        slab(camera.corners(0.94),-0.72,0.75,ink(0x777674),ink(0x3f3c3b),ink(0x262528))
+        slab(camera.corners(0.87),-0.725,0,steel,steel,steel)
+        slab(camera.corners(0.74),-0.73,0,ink(0x343335),steel,steel)
+        // Three off-white bars are visible at every camera heading.
+        for i in -1...1 {
+            let k=CGFloat(i)*0.20
+            let a=camera.a, b=camera.b
+            let ax=a*k-0.245*b, ay=(-b*k-0.245*a)*camera.tilt
+            let bx=a*k+0.245*b, by=(-b*k+0.245*a)*camera.tilt
+            line(ink(0xd0c8b9),0.075,ax,ay-0.74,bx,by-0.74)
+        }
+        if highlighted>0 {
+            slab(camera.corners(0.92),-0.75,0,ink(0xff443a,0.76*highlighted),steel,steel)
+            glow(ink(0xff483a).opacity(highlighted),0,-0.75,2.4,1.3)
         }
     }
 }
