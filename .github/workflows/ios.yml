@@ -30,7 +30,7 @@ jobs:
       - name: Compile the device target
         run: |
           set -euo pipefail
-          version=0.4.0
+          version=0.5.0
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
             version="${GITHUB_REF_NAME#v}"
@@ -51,6 +51,7 @@ jobs:
           test "$(plutil -extract CFBundleExecutable raw "$app/Info.plist")" = Axiom
           test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
           test -x "$app/Axiom"
+          test -s "$app/Arrival.m4a"
           xcrun lipo "$app/Axiom" -verify_arch arm64
           for number in 0 1 2 3; do
             test -s "$app/Tide$number.m4a"

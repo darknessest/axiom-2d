@@ -14,6 +14,12 @@ struct Motion {
     var ejected = false
     var shot = false
     var end:Double { start+duration*Double(max(0,states.count-1)) }
+    // Linear time is essential for gravity and constant deceleration.
+    func clock(_ time:Double) -> Double {
+        guard states.count>1 && time<end else { return 1 }
+        let step=max(0,(time-start)/duration)
+        return step-Double(Int(step))
+    }
     func sample(_ time:Double,_ fallback:Run) -> (Run,Run,Double) {
         if states.count < 2 || time >= end { return (fallback,fallback,1) }
         let step = max(0,(time-start)/duration)

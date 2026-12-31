@@ -2,7 +2,7 @@
 
 In First Impulse, tap the cube beside the robot. The wall at its back absorbs the recoil. The cube blasts through a barrier, crosses a gap and snaps onto a gold magnet. Walk onto the rubble. Try pushing the second cube without changing the law. This time there is nothing behind the robot to catch it.
 
-Axiom translates nonreciprocal forces into a discrete movement rule. Its turns describe outcomes, without calculating forces or accelerations. Each room has one power. Read the short description beneath the power, then tap the lightning button to apply the effect. Tap it again to restore ordinary physics. Drag the button left or right to dock it on your preferred side. The game remembers that choice. The power can affect the robot, a class of objects, or the entire room.
+Axiom uses a turn-based grid with finite launch energy, momentum transfer and acceleration. Each room has one power. Open Field notes in the menu to learn about it. Tap the lightning button to apply the effect. Tap it again to restore ordinary physics. Drag the button left or right to dock it on your preferred side. The game remembers that choice. The power can affect the robot, a class of objects, or the entire room.
 
 ## How to play
 
@@ -12,21 +12,21 @@ All exposed edges allow a fall. The robot's red edge lights follow the selected 
 
 ### Reciprocity
 
-* With a striped wall directly behind the robot, a push launches a cube. The dotted path glows gold for a catch and red for an escape. The shot smashes striped barriers down to walkable rubble, clears gaps and transfers its motion to the next cube it strikes. Only an unoccupied gold magnet stops a shot. A lost cube restarts the room.
+* With a striped wall directly behind the robot, a push launches a cube. Gold brackets show the stopping tile. Red warns of a loss. A shot starts with five tiles of range. Breaking a wall or hitting a cube costs an extra tile. The first cube stops at contact and the next carries the remaining momentum. A shot can clear a single gap. Gold magnets stop the cube early, and friction can leave it on ordinary steel. A lost cube restarts the room.
 * Without a wall to brace against, an ordinary push kicks the robot backward. Recoil can clear one gap onto a safe tile. A red ring on the cube warns of a fatal kick.
 * Follow Through replaces both moves with a one-tile push. The robot walks into the cube’s old spot. Undoing a successful shot also restores broken barriers.
 
 ### Other rooms
 
-Orange blocks belong on diamond pads. Loose crystals are picked up by landing on them. Raised blocks and red crosses stop ordinary walking. The violet beacon turns mint when the room is powered. Reach it to unlock the next room. The question mark shows the local law and an optional hint. A cleared room is always available through Chambers.
+Orange blocks belong on diamond pads. Loose crystals are picked up by landing on them. Raised blocks and red crosses stop ordinary walking. The violet beacon turns mint when the room is powered. Reach it to unlock the next room. The upper-left menu opens Field notes. Choose “Listen for a clue” for a short riddle. A cleared room is always available through Chambers.
 
 ## Sound and motion
 
-Each chamber has a quiet instrumental loop. The four original tracks rotate in a different order between chapters. In the upper-left menu, tap the music note on iOS to mute or resume. The app remembers your preference. Music uses the iOS ambient audio session, which respects silent mode. The cloud preview animates the same Swift scenes and runs without the iOS audio player.
+The title appears briefly on entry with a soft metal chime. Gameplay has no persistent text. Each chamber has a quiet instrumental loop. The four original tracks rotate in a different order between chapters. In the upper-left menu, tap Sound on iOS to mute or resume. The app remembers your preference. Music uses the iOS ambient audio session, which respects silent mode. The cloud preview animates the same Swift scenes and runs without the iOS audio player.
 
-The robot looks around, blinks and shifts its antenna while waiting. Ordinary steps keep its feet on the deck. Pushes brace the arms, recoil slides the robot back and long spatial moves leave a light trail.
+The maintenance robot scans the room with a narrow amber visor. Ordinary steps keep its feet on the deck. Pushes brace the arms, recoil slides the robot back and free falls accelerate toward the bottom of the shaft.
 
-Finishing a room launches a ripple across the deck. The next chamber button fades into the same space the power occupied. The camera remains in place during the entire sequence.
+Finishing a room launches a ripple across the deck. An arrow appears at the bottom center to advance. The camera remains in place during the entire sequence.
 
 ## The nine experiments
 
@@ -35,7 +35,7 @@ Finishing a room launches a ripple across the deck. The next chamber button fade
 | 01–04 • Reciprocity | Player | Follow Through | Brace to launch, recoil across a gap, or follow a cube to avoid a fall. |
 | 05–08 • Free Fall | Player | Air stride | Step over the edge to drop two tiles or glide three. Collect each crystal on your way down. Missing a landing resets the room and clears its undo history. |
 | 09–12 • Linked Matter | Object | Entanglement | A push moves the entire set of cubes. One obstructed cube can stop the whole set. |
-| 13–16 • Tidal Fields | World | Gravity tide | After each step the cubes drift down-right. Block the current with your body, or move aside at just the right time. |
+| 13–16 • Tidal Fields | World | Gravity tide | Cubes drift one tile, then two on consecutive steps. Pads, pushes, collisions and turning off the tide cancel momentum. |
 | 17–20 • Discontinuity | Player | Quantum step | Skip the intermediate tile. A long stride can cross danger but can also skip the crystal you need. |
 | 21–24 • Seams | World | Edge loop, Twisted loop | Opposite edges connect. Later, the seam reverses the coordinate along the edge too. Cubes travel through it. |
 | 25–28 • Reflection | World | Side mirror, Cross mirror | Each step can flip the perpendicular coordinate. Try the same two steps in the opposite order. |

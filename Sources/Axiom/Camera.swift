@@ -21,7 +21,6 @@ struct FlightDeck {
 }
 let decks = rooms.map { FlightDeck($0) }
 
-func wideRoom(_ size:CGSize) -> Bool { size.width>590 && size.width>size.height*1.14 }
 
 // Orthographic camera. Unit vectors are the projected local tile axes.
 struct Camera {
@@ -32,6 +31,7 @@ struct Camera {
     var cy:CGFloat
     var unit:CGFloat
     var tilt:CGFloat
+    let floorLimit:CGFloat
     var depth:[Cell]
     init(_ size:CGSize,_ index:Int,_ theta:Double) {
         self.index=index
@@ -52,18 +52,19 @@ struct Camera {
             let dz = -bx*CGFloat(l.x-r.x)+ax*CGFloat(l.y-r.y)
             return dz < 0
         }
-        let wide=wideRoom(size)
-        let viewWidth=wide ? size.width-286 : size.width
-        let viewHeight=wide ? size.height : max(100,size.height-192)
-        let tall = viewHeight > viewWidth*1.1
-        tilt = tall ? 0.64:0.55
-        let w = max(9.8,right-left+2.42)
-        let h = (front-back)*tilt+5.0
+        let wide=size.width>size.height
+        let viewWidth=max(100,size.width-(wide ? 94:0))
+        let viewHeight=max(100,size.height-(wide ? 24:80))
+        tilt = wide ? 0.53:0.63
+        let w = max(9.8,right-left+2.55)
+        // Allow for the robot above the rear tile and the support below the front tile.
+        let h = (front-back)*tilt+6.6
         unit = max(1,min(viewWidth/w,viewHeight/h))
+        floorLimit=size.height-(wide ? 10:28)
         a=ax
         b=bx
-        cx=viewWidth/2 - unit*(left+right)*0.5
-        cy=size.height/2 + (wide ? 0:18) - unit*(front+back)*0.5*tilt - unit*0.15
+        cx=size.width/2 - unit*(left+right)*0.5
+        cy=size.height/2 - unit*(front+back)*0.5*tilt - unit*0.77
     }
     func center(_ p:Cell) -> CGPoint {
         let x=CGFloat(p.x), y=CGFloat(p.y)
@@ -123,19 +124,22 @@ extension Painter {
     }
     func pillar(_ camera:Camera,_ p:Cell,_ live:Bool,_ pulse:Double) {
         let id = (p.x*7+p.y*11)%5
-        let height:CGFloat = isCliff(camera.index) ? 0.62+CGFloat(id)*0.2 : CGFloat(id)*0.45+1.25
+        let room=max(1,(camera.floorLimit-y)/u)
+        let nominal:CGFloat = isCliff(camera.index) ? 0.62+CGFloat(id)*0.2 : CGFloat(id)*0.45+1.25
+        let height=min(nominal,max(0.42,room-1.6))
         let rim = live ? ice : ink(0xff6555)
         if id==2 || id==4 {
-            let taper:CGFloat=isCliff(camera.index) ? 0.16:0.31
-            slab(camera.corners(taper),height+0.4,6.8,ink(0x302829),ink(0x201c1f,0.65),ink(0x130f12,0.72))
-            line(ink(0xff6047,0.4),0.018,taper,height+0.5,taper,height+5.9)
+            let taper:CGFloat=isCliff(camera.index) ? 0.16:0.27
+            let shaft=min(4.5,max(0.6,room-height-0.95))
+            slab(camera.corners(taper),height+0.4,shaft,ink(0x302829),ink(0x201c1f),ink(0x130f12))
+            line(rim.opacity(0.4),0.018,taper,height+0.5,taper,height+shaft+0.28)
         }
         slab(camera.corners(0.82),0.38,height,ink(0x1e1d21),ink(0x363436),ink(0x1a191e))
         if id==2 || id==4 {
             slab(camera.corners(0.78),height+0.38,0.07,rim,rim.opacity(0.7),rim.opacity(0.5))
             slab(camera.corners(0.6),height+0.45,0.46,ink(0x1a191e),ink(0x302d2e),ink(0x131215))
-            line(rim.opacity(0.33),0.022,0,height+0.9,0,height+1.67)
-            dot(rim,0,height+1.67,0.08,0.08)
+            line(rim.opacity(0.33),0.022,0,height+0.9,0,height+1.41)
+            dot(rim,0,height+1.41,0.08,0.08)
         }
         slab(camera.corners(0.98),0.10,0.41,ink(0x2b292a),ink(0x535051),ink(0x312d2f))
         slab(camera.corners(0.977),0.03,0.085,ink(0x121114),ink(0x121114),ink(0x121114))

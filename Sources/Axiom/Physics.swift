@@ -1,7 +1,7 @@
 // MARK: Chapters 1 and 3. One switch applies to the whole scope.
 private func recoilRoom(_ title: String, _ hint: String, _ map: [String]) -> Room {
     Room(title: title, scope: "Player", law: "Follow Through",
-         tip: "With stripes at your back, fire a cube through walls and across gaps. Only a gold magnet stops it. Follow Through trades the shot or recoil for a short push.",
+         tip: "Brace against stripes to launch. Impacts slow a cube. Gold catches it. Follow Through gives a short push.",
          hint: hint, map: map)
 }
 
@@ -12,7 +12,7 @@ private func linkedRoom(_ title: String, _ hint: String, _ map: [String]) -> Roo
 }
 
 let physicsRooms: [Room] = [
-    recoilRoom("First Impulse", "Tap the cube beside you to break the wall. Walk onto the rubble. Use Follow Through to push the second cube up-right.", [
+    recoilRoom("First Impulse", "One wall lends its strength. Another yields.", [
         "    ## ",
         "  #T.. ",
         "   B..E",
@@ -21,7 +21,7 @@ let physicsRooms: [Room] = [
         "       ",
         "       ",
     ]),
-    recoilRoom("Kickback", "Follow the cube for one push. Stand between it and the gap, then switch off and push again.", [
+    recoilRoom("Kickback", "A short push buys a long return.", [
         "       ",
         " .#.   ",
         " .E..# ",
@@ -30,7 +30,7 @@ let physicsRooms: [Room] = [
         " #PB..#",
         "  ..T  ",
     ]),
-    recoilRoom("Chain Reaction", "Push away from each gap. Two kicks in a row take you to the last cube. Turn on Follow Through at the last ledge.", [
+    recoilRoom("Chain Reaction", "Twice the void gives you a way back. The third time it keeps you.", [
         " ..E   ",
         " ...   ",
         " .BT   ",
@@ -39,16 +39,16 @@ let physicsRooms: [Room] = [
         ".B .P. ",
         ".T  .. ",
     ]),
-    recoilRoom("The Far Side", "Kick across the rift by docking the first cube. Brace against the striped wall to fire the second cube across the gap.", [
-        "  ....E",
-        " #.B T.",
-        "  #...#",
+    recoilRoom("The Far Side", "The broken wall steals just enough speed. The last push turns a corner.", [
+        " ....ET",
+        "#.B#...",
+        "  #....",
         "       ",
         "  #... ",
         " #PB.. ",
         "  ..T# ",
     ]),
-    linkedRoom("Twins", "The other cube is out of reach. Link the pair before pushing your cube onto its socket.", [
+    linkedRoom("Twins", "Two islands share a single pulse.", [
         "       ",
         "  .B.T ",
         "  ...# ",
@@ -57,7 +57,7 @@ let physicsRooms: [Room] = [
         " .#.E. ",
         "       ",
     ]),
-    linkedRoom("Phase Shift", "Your cube has one extra tile to travel. Give it a head start, then link the pair.", [
+    linkedRoom("Phase Shift", "One twin must leave before the other.", [
         "  ...# ",
         "  .B.T ",
         "  .... ",
@@ -66,7 +66,7 @@ let physicsRooms: [Room] = [
         " .##.E.",
         "    .. ",
     ]),
-    linkedRoom("Parallax", "Turn the corner together. Once the remote cube docks, unlink it to finish the longer path.", [
+    linkedRoom("Parallax", "Turn together. Arrive alone.", [
         "  .T.. ",
         "  ..B# ",
         "       ",
@@ -75,7 +75,7 @@ let physicsRooms: [Room] = [
         " ...B. ",
         " .E.P. ",
     ]),
-    linkedRoom("Counterpoint", "Push both cubes away from your socket until the far one docks. Unlink and circle back.", [
+    linkedRoom("Counterpoint", "The far lock closes first.", [
         "   ... ",
         "  .B.T ",
         "       ",
@@ -106,26 +106,45 @@ func physicsMove(_ room: Room, _ state: Run, _ d: Cell) -> Run {
     return next
 }
 
-// A braced push keeps moving through empty space. A wall breaks
-// down to its floor slab. A loose cube struck in flight takes over the
-// momentum, while the incoming one occupies the contact point.
+// Energy is measured in tiles of sliding range. Breaking a wall or
+// transferring momentum to another cube consumes an extra unit.
+// A shot can clear one gap, but only with enough range to reach the far lip.
 func launch(_ room:Room,_ state:Run,_ hit:Int,_ d:Cell) -> Step {
     var next=state
     var moving=hit
-    var p=next.cubes[hit]
-    while true {
-        p=p+d
+    var energy=5
+    while energy>0 {
+        let p=next.cubes[moving]+d
         if !p.inside {
-            // Keep the off-board position only for drawing the escape.
             next.cubes[moving]=p+d+d
             return .lost(next)
         }
-        if room.tile(p)=="#" { next.rubble.insert(p) }
-        let other=next.cubes.firstIndex(of:p)
-        next.cubes[moving]=p
-        if let struck=other { moving=struck }
-        else if room.pads.contains(p) { return .moved(next) }
+        if let struck=next.cubes.firstIndex(of:p) {
+            // Equal masses. The incoming cube stops at contact.
+            moving=struck
+            energy-=1
+            continue
+        }
+        if room.tile(p)==" " {
+            let lip=p+d
+            if energy<2 || !next.open(room,lip) || next.cubes.contains(lip) {
+                next.cubes[moving]=p
+                return .lost(next)
+            }
+            next.cubes[moving]=lip
+            energy-=2
+        } else {
+            if room.tile(p)=="#" && !next.rubble.contains(p) {
+                if energy<2 { break }
+                next.rubble.insert(p)
+                energy-=1
+            }
+            next.cubes[moving]=p
+            energy-=1
+        }
+        if room.pads.contains(next.cubes[moving]) { break }
     }
+    return next==state ? .blocked:.moved(next)
 }
 
 func impulse(_ room:Room,_ state:Run,_ d:Cell) -> Step {

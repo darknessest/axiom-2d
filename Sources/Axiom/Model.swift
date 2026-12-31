@@ -44,6 +44,7 @@ struct Run:Equatable {
     var chips: [Cell]
     var active = false
     var rubble:Set<Cell> = []
+    var drifting:Set<Cell> = []
     func open(_ room:Room,_ p:Cell) -> Bool { room.open(p) || rubble.contains(p) }
     init(_ room:Room) {
         bot = room.cells("P")[0]

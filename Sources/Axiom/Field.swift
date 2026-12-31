@@ -1,47 +1,47 @@
 let fieldRooms: [Room] = [
     Room(title: "Free Drift", scope: "World", law: "Gravity tide",
-         tip: "Every step pulls all cubes one tile down-right. You can block their slide.",
-         hint: "Pace back and forth to line up the cube with the pad. Then push down-left.",
+         tip: "Cubes gather speed with each step. Gold holds them.",
+         hint: "The second pulse carries farther.",
          map: ["       ",
-               " . . # ",
-               "  ..EP ",
-               "   B.. ",
-               "   . T ",
-               "  . .. ",
-               "       "]),
+               " ##  # ",
+               " B..T.#",
+               "       ",
+               " P.E#  ",
+               " ....  ",
+               "   ##  "]),
     Room(title: "Counterweight", scope: "World", law: "Gravity tide",
-         tip: "Every step pulls all cubes one tile down-right. You can block their slide.",
-         hint: "Take one step down-right before starting the tide. Stop it after four steps.",
-         map: [" .. .#.",
-               " . .  .",
-               "#...T .",
-               " #.....",
-               "B...E #",
+         tip: "A push breaks the drift. A second step doubles it.",
+         hint: "For an instant, the current and the crossing coincide.",
+         map: ["   ##  ",
+               "   T.. ",
+               "   .## ",
+               "B.....#",
                " P...+.",
-               "..... ."]),
+               " ...E. ",
+               "  ###  "]),
     Room(title: "Docking Bay", scope: "World", law: "Gravity tide",
-         tip: "Every step pulls all cubes one tile down-right. You can block their slide.",
-         hint: "Push the nearer cube down-left once. Let the tide do the rest.",
-         map: [" ......",
-               " .P ...",
-               ". #..#.",
-               "#B.T. .",
+         tip: "Gold holds a cube until another push.",
+         hint: "One berth lies outside the current.",
+         map: [" ###  #",
+               " P.... ",
+               "  #... ",
+               "#B...T#",
                "..B#...",
-               " ..T...",
+               " ...T..",
                "# ...E."]),
     Room(title: "Dead Reckoning", scope: "World", law: "Gravity tide",
-         tip: "Every step pulls all cubes one tile down-right. You can block their slide.",
-         hint: "Dock the back cube first. A pulse of gravity will make room for the second cube.",
-         map: [". . E .",
-               ".# ..T.",
-               ". T. .#",
-               " .B... ",
-               " .. .  ",
-               " .B ...",
-               "P..## ."]),
+         tip: "A collision stops the whole line.",
+         hint: "Even a shadow can dam a river.",
+         map: ["    .E.",
+               "  #T . ",
+               "BB...T.",
+               "# #...#",
+               "   .P..",
+               "  #..+.",
+               "    ## "]),
     Room(title: "Missing Steps", scope: "Player", law: "Quantum step",
          tip: "Leap two tiles with each step. Only the landing tile matters.",
-         hint: "Leap up-right from the start. Chain two more long strides before walking.",
+         hint: "A missing stair still counts.",
          map: ["       ",
                " X ... ",
                "  .. . ",
@@ -51,7 +51,7 @@ let fieldRooms: [Room] = [
                "       "]),
     Room(title: "Blind Spot", scope: "Player", law: "Quantum step",
          tip: "Leap two tiles with each step. Only the landing tile matters.",
-         hint: "Reach the far ridge on foot. Leap toward the leftmost crystal from there.",
+         hint: "The far ridge is closer than it looks.",
          map: [" + .   ",
                "..  ...",
                " ...X..",
@@ -61,7 +61,7 @@ let fieldRooms: [Room] = [
                ".X... ."]),
     Room(title: "Resonance", scope: "Player", law: "Quantum step",
          tip: "Leap two tiles with each step. Only the landing tile matters.",
-         hint: "Take one short step up-right. Leap down-right twice to approach the top crystal.",
+         hint: "The first echo arrives a beat late.",
          map: [".+....X",
                "..   . ",
                "E  . ..",
@@ -71,7 +71,7 @@ let fieldRooms: [Room] = [
                "  P.  ."]),
     Room(title: "Between Beats", scope: "Player", law: "Quantum step",
          tip: "Leap two tiles with each step. Only the landing tile matters.",
-         hint: "Jump down-right, then up-right. Use short steps to line up your next leaps.",
+         hint: "The rhythm has a deliberate flaw.",
          map: ["  .  .X",
                "+    .X",
                ".XX....",
@@ -86,21 +86,42 @@ func fieldMove(_ room:Room, _ state:Run, _ d:Cell, _ index:Int) -> Run {
     let tide = index < 4
     let dest = state.bot + (state.active && !tide ? d+d : d)
     guard room.open(dest) else { return state }
-    if let i = state.cubes.firstIndex(of:dest) {
+    let pushed = state.cubes.firstIndex(of:dest)
+    if let i = pushed {
         let target = dest+d
         guard room.open(target), !state.cubes.contains(target) else { return state }
         next.cubes[i] = target
     }
     next.bot = dest
-    if state.active && tide {
-        // Process the leading edge first so a touching pair drifts together.
-        let order = next.cubes.indices.sorted { next.cubes[$0].x > next.cubes[$1].x }
-        for i in order {
-            let target = next.cubes[i] + Cell(1,0)
-            if room.open(target) && target != dest && !next.cubes.contains(target) {
-                next.cubes[i] = target
+    guard tide else { return next }
+    next.drifting.removeAll()
+    guard state.active else { return next }
+
+    // One step of acceleration per turn, capped at two tiles. Work from
+    // the front in each substep so adjacent cubes never pass each other.
+    let current = Cell(1,0)
+    let order = next.cubes.indices.sorted { next.cubes[$0].x > next.cubes[$1].x }
+    var moving = Set(order.filter { $0 != pushed && !room.pads.contains(next.cubes[$0]) })
+    for phase in 0..<2 {
+        for i in order where moving.contains(i) {
+            if phase == 1 && !state.drifting.contains(state.cubes[i]) { continue }
+            let target = next.cubes[i]+current
+            guard room.open(target), target != dest, !next.cubes.contains(target) else {
+                moving.remove(i)
+                continue
             }
+            next.cubes[i] = target
+            if room.pads.contains(target) { moving.remove(i) }
         }
+    }
+
+    // A stationary cube stops the whole line. A moving one does not.
+    for i in order where moving.contains(i) {
+        let p = next.cubes[i]
+        let ahead = p+current
+        guard room.open(ahead), ahead != dest else { continue }
+        if next.cubes.contains(ahead) && !next.drifting.contains(ahead) { continue }
+        next.drifting.insert(p)
     }
     return next
 }

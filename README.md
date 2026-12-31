@@ -13,4 +13,4 @@ Open `Axiom.xcodeproj` with Xcode 16 or newer. The game has no external package 
 
 Run `bash Tests/replay.sh` with Swift installed. The five Python solvers in `Tests/` also check that the normal laws alone cannot solve the rooms. Only a version tag or a manual release request starts the macOS workflow.
 
-Drag horizontally to orbit each chamber. Tap the lightning button to change the power, or drag it to the other side. You can start a swipe over the power description or the room title. Swipe diagonally for precise steps. Open the menu for undo and restart. The native iOS build adds four original ambient tracks and a mute control.
+Drag horizontally to orbit each chamber. Tap the lightning button to change the power, or drag it to the other side. The title fades after arrival. Find the power and optional clue under Field notes in the menu. Swipe diagonally for precise steps. Open the menu for undo and restart. The native iOS build adds a chamber entry chime, four original ambient tracks and a mute control.

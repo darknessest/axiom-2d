@@ -7,7 +7,7 @@ func cliff(_ title:String,_ hint:String,_ map:[String]) -> Room {
 }
 
 let cliffRooms:[Room] = [
-    cliff("Open Shaft","From the side with the crystal, use Air stride and step down-left.",[
+    cliff("Open Shaft","The crystal marks the lip of the long descent.",[
         "  ..#  ",
         "  P.+  ",
         "       ",
@@ -15,7 +15,7 @@ let cliffRooms:[Room] = [
         "  ...  ",
         "  #.E  ",
         "       "]),
-    cliff("Switchback","Take a short drop down-left first, then glide down-right from the middle deck.",[
+    cliff("Switchback","The first fall is shorter than it looks.",[
         " .P#   ",
         " ..    ",
         "       ",
@@ -23,7 +23,7 @@ let cliffRooms:[Room] = [
         " ..  .E",
         "       ",
         "       "]),
-    cliff("Blind Landing","Collect both upper crystals. Glide down-left, then take a short drop down-right.",[
+    cliff("Blind Landing","Two lights above. Only one way down.",[
         ".+..   ",
         "P #+   ",
         "       ",
@@ -31,7 +31,7 @@ let cliffRooms:[Room] = [
         "..+. .E",
         " .#. . ",
         "       "]),
-    cliff("Terminal Speed","Glide down-right from the top. Drop down-left without Air stride. Glide again from the last crystal.",[
+    cliff("Terminal Speed","Long, short, long. The shaft remembers.",[
         ".  .+  ",
         "P  .   ",
         "       ",

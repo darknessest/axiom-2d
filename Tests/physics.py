@@ -36,16 +36,39 @@ class Arena:
         if q not in cubes:
             return (q, cubes, changed, rubble)
         if not self.linked and not changed and shift(p, -step) in self.walls - rubble:
+            # Track one moving cube at a time. On contact it stays in
+            # place, and the struck cube carries the remaining impulse.
             tile = q
+            energy = 5
             resting = cubes - {q}
-            while True:
-                tile = shift(tile, step)
-                if tile < 0:
+            while energy:
+                to = shift(tile, step)
+                if to < 0:
                     return
-                if tile in self.walls:
-                    rubble = rubble | {tile}
-                if tile in self.pads and tile not in resting:
-                    return (p, resting | {tile}, changed, rubble)
+                if to in resting:
+                    resting = (resting - {to}) | {tile}
+                    tile = to
+                    energy -= 1
+                    continue
+                if to in self.gaps:
+                    to = shift(to, step)
+                    if energy < 2 or to not in self.floor | rubble or to in resting:
+                        return
+                    energy -= 2
+                else:
+                    if to in self.walls - rubble:
+                        if energy < 2:
+                            break
+                        rubble = rubble | {to}
+                        energy -= 1
+                    energy -= 1
+                tile = to
+                if tile in self.pads:
+                    break
+            result = (p, resting | {tile}, changed, rubble)
+            if result != position:
+                return result
+            return
         moving = cubes if changed and self.linked else {q}
         landings = {shift(c, step) for c in moving}
         others = cubes - moving
@@ -90,6 +113,15 @@ def verify():
     assert len(answers) == 8
     for i, answer in enumerate(answers):
         arena = Arena(rows[7*i:7*i+7], i >= 4)
+        if i == 3:
+            # One wall dissipates just enough energy to keep the cube
+            # on the last floor tile. Removing it sends the cube over.
+            _, cubes, _, _ = arena.start
+            brace = (8, cubes, False, frozenset())
+            stopped = arena.advance(brace, MOVES['R'])
+            assert stopped and 13 in stopped[1] and stopped[3] == {10}
+            cleared = (8, cubes, False, frozenset({10}))
+            assert arena.advance(cleared, MOVES['R']) is None
         assert answer == arena.solve(), (i+1, answer, arena.solve())
         assert not arena.solve(switch=False), f'{i+1} can skip the law'
         if i != 4:

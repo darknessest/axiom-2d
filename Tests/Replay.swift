@@ -23,7 +23,18 @@
         var chain=first
         chain.cubes=[Cell(2,3),Cell(3,3)]
         chain.rubble.insert(Cell(3,3))
-        precondition(advance(0,chain,east).cubes==[Cell(3,3),Cell(5,3)])
+        precondition(advance(0,chain,east).cubes==[Cell(2,3),Cell(5,3)])
+        guard case .lost=launch(rooms[0],first,1,south) else { fatalError("shot flew over two gaps") }
+        var brace=Run(rooms[3])
+        brace.bot=Cell(1,1)
+        let stopped=advance(3,brace,east)
+        precondition(stopped.cubes.contains(Cell(6,1)) && stopped.rubble.contains(Cell(3,1)))
+        var tide=Run(rooms[12])
+        tide.active=true
+        tide=advance(12,tide,east)
+        precondition(tide.cubes==[Cell(2,2)] && tide.drifting==[Cell(2,2)])
+        tide=advance(12,tide,east)
+        precondition(tide.cubes==[Cell(4,2)] && tide.drifting.isEmpty && tide.won(rooms[12]))
         var seam=Run(rooms[20])
         seam.bot=Cell(0,3)
         guard case .fell=stepResult(20,seam,west) else { fatalError("closed rim") }
@@ -58,7 +69,7 @@
                         precondition(!obstruction(i,state,direction,nil).reason.isEmpty)
                     }
                 }
-                if key == "!" { state.active.toggle() }
+                if key == "!" { state.active.toggle(); state.drifting=[] }
                 else {
                     let d = vectors[Array("LUDR").firstIndex(of:key)!]
                     let next = advance(i,state,d)

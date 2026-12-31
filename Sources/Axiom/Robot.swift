@@ -35,54 +35,63 @@ struct Stance {
 }
 
 extension Painter {
+    // Chamfered sheet-metal plates, in local tile coordinates.
+    func plate(_ c:Color,_ x:CGFloat,_ y:CGFloat,_ w:CGFloat,_ h:CGFloat,_ r:CGFloat) {
+        let l=x-w/2, b=y+h/2, a=x+w/2, t=y-h/2
+        poly(c,l+r,t,a-r,t,a,t+r,a,b-r,a-r,b,l+r,b,l,b-r,l,t+r)
+    }
     func robot(_ active:Bool, _ pose:Stance) {
-        let lamp = pose.alert > 0.3 ? ink(0xff9370) : (active ? ice:ink(0x75e2ff))
-        let trim = ink(0x101b2c)
-        let steel = ink(0x96afc6)
-        let breath = CGFloat(sin(pose.time*2.35))
-        let f = pose.facing
-        let lean = f*0.085 + pose.stride*0.035
-        let settle = pose.impact*0.15 + pose.brace*0.07
-        let shoulder = -0.56 + breath*0.025 + settle
-        let head = shoulder - 0.72 + breath*0.022 + abs(pose.stride)*0.035
-        // The two feet have disjoint swing phases. The supporting foot stays down.
+        let casing=ink(0xe4dfd0), shadow=ink(0x958e83), frame=ink(0x171719)
+        let signal=active ? ink(0xff3d22):ink(0xffac47)
+        let steel=ink(0x555255)
+        let breath=CGFloat(sin(pose.time*2.35))
+        let f=pose.facing
+        let lean=f*0.10+pose.stride*0.04
+        let settle=pose.impact*0.17+pose.brace*0.09
+        let shoulder:CGFloat = -0.91+breath*0.016+settle
+        let head=shoulder-0.665+breath*0.016
         for side:CGFloat in [-1,1] {
-            let swing = max(0,pose.stride*side)
-            let reach = CGFloat(sin(4*Double.pi*Double(pose.stepPhase)))*swing
-            let foot = side*0.236 - reach*0.17 + side*pose.fall*0.15
-            let heel = -0.045 - swing*0.19 + side*pose.fall*0.10
-            line(trim,0.19,side*0.17+lean,shoulder+0.07,foot,heel)
-            dot(trim,foot,heel,0.43,0.33)
-            dot(steel,foot,heel-0.045,0.355,0.21)
-            dot(paper,foot+f*0.05,heel-0.085,0.24,0.115)
-            let wrist = lean+side*(0.47+pose.fall*0.23)-side*pose.stride*0.145+f*pose.brace*0.21
-            let handY = shoulder+0.18-side*pose.stride*0.12-pose.fall*0.46-pose.brace*0.13+side*breath*0.026
-            line(trim,0.22,lean+side*0.31,shoulder-0.04,wrist,handY)
-            dot(trim,wrist,handY,0.30,0.36)
-            dot(paper,wrist,handY-0.055,0.235,0.245)
+            let swing=max(0,pose.stride*side)
+            let reach=CGFloat(sin(4*Double.pi*Double(pose.stepPhase)))*swing
+            let foot=side*0.215-reach*0.16+side*pose.fall*0.14
+            let heel = -0.10-swing*0.18+side*pose.fall*0.1
+            let knee=foot+f*0.09
+            line(frame,0.23,lean+side*0.145,shoulder+0.25,knee,heel-0.26)
+            line(steel,0.17,knee,heel-0.28,foot,heel)
+            plate(frame,foot,heel,0.36,0.23,0.05)
+            plate(shadow,foot,heel-0.04,0.275,0.11,0.02)
+            plate(casing,knee,heel-0.25,0.205,0.23,0.04)
+            let wrist=lean+side*(0.49+pose.fall*0.23)-side*pose.stride*0.14+f*pose.brace*0.22
+            let handY=shoulder+0.37-side*pose.stride*0.17-pose.fall*0.57-pose.brace*0.24+side*breath*0.025
+            let arm=lean+side*0.41
+            line(frame,0.215,arm,shoulder,wrist,handY)
+            line(steel,0.115,arm,shoulder,wrist,handY)
+            plate(frame,wrist,handY,0.25,0.29,0.05)
+            plate(shadow,wrist,handY-0.06,0.19,0.11,0.022)
+            plate(frame,arm,shoulder,0.31,0.35,0.07)
+            plate(side<0 ? ink(0xdf3726):casing,arm,shoulder-0.04,0.246,0.24,0.04)
         }
-        dot(trim,lean,shoulder,0.84,0.78)
-        dot(paper,lean,shoulder,0.73,0.65)
-        dot(trim,lean+f*0.08,shoulder+0.075,0.27,0.24)
-        dot(lamp,lean+f*0.08,shoulder+0.075,0.16,0.14)
-        let hx = lean + 0.085*f
-        let antenna = hx-0.32+0.07*CGFloat(sin(pose.time*3.4))-pose.stride*0.13
-        line(trim,0.085,hx-0.18,head-0.32,antenna,head-0.76)
-        dot(lamp,antenna,head-0.76,0.19,0.19)
-        glow(lamp,antenna,head-0.76,0.72+breath*0.17,0.72+breath*0.17)
-        dot(trim,hx,head,1.42,1.18)
-        dot(ink(0xb3cce4),hx,head-0.038,1.33,1.07)
-        dot(paper,hx-0.04,head-0.1,1.26,0.94)
-        let visor = hx+0.165*f
-        let visorY = head+0.042+0.055*CGFloat(sin(pose.time*1.41))
-        dot(trim,visor,visorY,1.085,0.69)
-        let phase = pose.time.truncatingRemainder(dividingBy:5.7)
-        let blink = min(1,min(abs(phase-1.1),abs(phase-4.9))/0.115)
-        for side:CGFloat in [-1,1] {
-            let lens = visor+side*0.19 + f*0.105
-            dot(lamp,lens,visorY,0.119,0.039+CGFloat(blink)*0.23)
-            dot(paper,lens,visorY-0.04*CGFloat(blink),0.047,0.08*CGFloat(blink))
+        let y=shoulder+0.12
+        plate(frame,lean,y,0.72,0.75,0.15)
+        plate(shadow,lean,y-0.03,0.64,0.55,0.10)
+        plate(casing,lean-0.03,y-0.075,0.56,0.46,0.09)
+        plate(frame,lean,y-0.04,0.39,0.24,0.03)
+        for k in -1...1 {
+            let x=lean+CGFloat(k)*0.094
+            line(active ? signal:steel,0.055,x-0.02,y+0.02,x+0.02,y-0.10)
         }
-        glow(lamp,visor,visorY,1.05,0.67)
+        let hx=lean+f*0.12, lens=hx+f*0.11
+        plate(frame,hx,head,1.08,0.87,0.18)
+        plate(shadow,hx,head-0.045,0.987,0.73,0.15)
+        plate(casing,hx-0.035,head-0.092,0.89,0.61,0.13)
+        line(paper,0.04,hx-0.32,head-0.36,hx+0.26,head-0.36)
+        plate(ink(0xce3121),hx-0.18,head-0.30,0.108,0.17,0.01)
+        plate(frame,lens,head+0.048,0.87,0.34,0.072)
+        let eye=lens+0.11*f
+        let blink=min(1,abs(pose.time.truncatingRemainder(dividingBy:5.1)-2.4)/0.12)
+        let slit=0.025+0.078*CGFloat(blink)
+        plate(pose.alert>0 ? ink(0xff3722):signal,eye,head+0.04,0.525,slit,0.01)
+        line(paper,0.028,eye-0.18,head+0.03,eye+0.14,head+0.03)
+        glow(signal,eye,head+0.045,1.02,0.46)
     }
 }

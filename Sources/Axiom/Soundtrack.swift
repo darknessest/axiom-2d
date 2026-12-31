@@ -6,10 +6,19 @@ final class Soundtrack {
     static let shared = Soundtrack()
     private var current:AVAudioPlayer?
     private var retiring:AVAudioPlayer?
+    private var bell:AVAudioPlayer?
+    func arrive() {
+        guard let file=Bundle.main.url(forResource:"Arrival",withExtension:"m4a") else { return }
+        bell=try? AVAudioPlayer(contentsOf:file)
+        bell?.volume=0.36
+        bell?.play()
+    }
+
     private var playing = -1
     func play(room:Int, muted:Bool) {
         let selection = (room + (room/4)*2) % 4
         if muted {
+            bell?.stop()
             current?.setVolume(0,fadeDuration:0.3)
             retiring?.setVolume(0,fadeDuration:0.3)
             return

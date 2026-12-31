@@ -84,6 +84,7 @@ struct Chamber<Labels:View>:View {
         let camera=Camera(size,index,angle+Double(drag)*0.009)
         let (old,new,t)=motion.sample(time,run)
         let u=camera.unit
+        let clock=motion.clock(time)
         let arrival = eased((time-entry)/0.6)
         let missed = time < motion.end ? motion.miss:nil
         let powered=new.powered(room)
@@ -91,7 +92,7 @@ struct Chamber<Labels:View>:View {
         let wave = CGFloat(sin(time*2.7))
         let options=vectors.map { stepResult(index,new,$0) }
         let legal=options.compactMap { $0.destination?.bot }
-        let shot=index<4 && (motion.shot || motion.ejected) ? Shot(old,new,t):nil
+        let shot=index<4 && (motion.shot || motion.ejected) ? Shot(old,new,clock):nil
         let showing=missed==nil && shot==nil && victory<=0
         var aim:(Cell,Cell,Bool)?
         var risk:Cell?
@@ -176,42 +177,62 @@ struct Chamber<Labels:View>:View {
             brush.y=pt.y+wave*u*0.12+altitude
             brush.chip()
         }
-        if let (from,to,caught)=aim {
-            let start=camera.center(from)
-            brush.x=start.x
-            brush.y=start.y+altitude
-            brush.pathLights(camera,from,to,caught,time)
+        if let (from,to,safe)=aim {
+            let at=camera.center(safe ? to:from)
+            brush.x=at.x
+            brush.y=at.y+altitude
+            brush.lock(safe ? warm:ink(0xff443a),0.80+wave*0.065,safe ? 0:-0.53)
         }
         for i in new.cubes.indices {
             let p=new.cubes[i]
             let a=camera.center(old.cubes[i]), b=camera.center(p)
             let moving=old.cubes[i] != p
-            let progress=moving ? (shot?.travel(old.cubes[i],p) ?? CGFloat(t)):1
+            let start=old.cubes[i]
+            let pushed=old.bot != new.bot && new.bot==start
+            let accelerating=old.active && (12..<16).contains(index) && !pushed
+            let drift=old.drifting.contains(start) ? clock*(0.78+0.22*clock):clock*clock
+            let slide=accelerating ? drift : eased((clock-0.10)/0.84)
+            let progress=moving ? (shot?.travel(start,p) ?? CGFloat(slide)):1
             brush.x=a.x+(b.x-a.x)*progress
             brush.y=a.y+(b.y-a.y)*progress+altitude
+            let out=motion.ejected && shot != nil && room.tile(p)==" "
+            let wrapped=moving && index>=20 && index<28 && abs(start.x-p.x)+abs(start.y-p.y)>1
+            if wrapped {
+                let point=progress<0.5 ? a:b
+                brush.x=point.x
+                brush.y=point.y
+                brush.u=u*abs(2*progress-1)
+            }
+            if !out && brush.u>0.01 { brush.dot(ink(0x100b0b,0.43),0,0.1,1.8,0.86) }
             if let flight=shot, moving {
-                let rise=CGFloat(sin(Double.pi*Double(progress)))
-                brush.y -= 0.85*rise
-                if !p.inside {
-                    brush.y += max(0,progress-0.68)*u*6
-                    brush.u=u*min(1,(1-progress)*3.2)
-                }
-                if brush.u<0.01 { brush.u=u; continue }
-                if progress>0 && progress<1 {
-                    let tail=(a.x-b.x)/u
-                    let slope=(a.y-b.y)/u
-                    brush.line(warm.opacity(0.7),0.12,0,-0.55,tail*0.46,slope*0.46-0.55)
-                    brush.glow(warm,0,-0.5,2.8,1.9)
-                }
-                if flight.progress>=1 && p.inside {
-                    brush.ring(ice.opacity(1-t),0.85+CGFloat(t-0.79)*4,0,0.12)
+                if out {
+                    let fall=CGFloat(clamp01((clock-0.46)/0.54))
+                    brush.y += fall*fall*size.height*0.68
+                    brush.u=u*(1-fall*fall)
+                } else {
+                    // A brief lift clears a single gap. Staying on the deck
+                    // keeps the mass grounded for the rest of the slide.
+                    let d=flight.direction
+                    let count=abs(start.x-p.x)+abs(start.y-p.y)
+                    var tile=start
+                    for k in 1...max(1,count) {
+                        tile=tile+d
+                        if room.tile(tile)==" " {
+                            let q=CGFloat(k)-CGFloat(count)*progress
+                            brush.y -= max(0,1-q*q)*0.34*u
+                        }
+                    }
                 }
             }
+            if brush.u<0.01 { brush.u=u; continue }
             let docked=deck.pads.contains(p) && new.wantsSignal(p,room) && progress>=1
             brush.crate(camera,docked)
             brush.u=u
             if risk==p { brush.ring(ink(0xff443a),0.81+wave*0.1,-0.76,0.07) }
-            if docked && old.cubes[i] != p { brush.ring(ice.opacity(1-t),0.6+progress,0,0.06) }
+            if docked && moving {
+                let snap=CGFloat(clamp01((clock-0.85)/0.15))
+                brush.lock(ice.opacity(Double(1-snap)),1.02-0.29*snap,-0.48)
+            }
         }
         if let flight=shot {
             let d=flight.direction
@@ -221,8 +242,8 @@ struct Chamber<Labels:View>:View {
                 let at=camera.center(p)
                 brush.x=at.x
                 brush.y=at.y
-                let impact=0.09+0.70*flight.offset(p)/flight.distance
-                brush.burst((t-impact)/0.54,dx,dy)
+                let impact=flight.impactTime(p)
+                brush.burst((clock-impact)/0.54,dx,dy)
             }
         }
         if flash>0, let p=blocked, room.tile(p) != "#" {
@@ -241,14 +262,17 @@ struct Chamber<Labels:View>:View {
         let fall:CGFloat = missed != nil ? min(1,travel*3) : (dropping ? CGFloat(sin(t*Double.pi)):0)
         let forward:CGFloat = (b.x-a.x)/max(u,abs(b.x-a.x))
         let recoil=pushing && index<4 && !new.active
-        let landing=CGFloat(max(0,1-abs(t-0.9)*10))
+        let landing=CGFloat(max(0,1-abs(clock-0.89)*9))
         let heading=shot.map { camera.a*CGFloat($0.direction.x)+camera.b*CGFloat($0.direction.y) } ?? (recoil ? -forward:forward)
         let pose=Stance(time:time,progress:t,heading:heading,
                         walking:distance==1 && !recoil,pushing:pushing,
                         drop:fall,impact:dropping ? landing:0,alert:CGFloat(flash))
         // The feet translate on the floor plane. Only a change of deck has
         // a vertical trajectory. Long spatial moves phase between endpoints.
-        let along:CGFloat = shifting ? (travel<0.5 ? 0:1):travel
+        let descent=CGFloat(clamp01(clock/0.84))
+        let kick=CGFloat(clamp01((clock-0.08)/0.92))
+        let ground=recoil ? kick*(2-kick):travel
+        let along:CGFloat = shifting ? (travel<0.5 ? 0:1):(dropping ? descent:ground)
         let heightDelta=CGFloat(tier(index,new.bot)-tier(index,old.bot))*4.8*camera.tilt*u
         let fallDelay = heightDelta*along*(along-1)
         brush.x=a.x+(b.x-a.x)*along
@@ -256,15 +280,15 @@ struct Chamber<Labels:View>:View {
         if let d=missed {
             let tx=camera.a*CGFloat(d.x)+camera.b*CGFloat(d.y)
             let ty = -camera.b*CGFloat(d.x)+camera.a*CGFloat(d.y)
-            brush.x += tx*u*min(1.7,travel*3.2)
-            brush.y += ty*camera.tilt*u*min(1.7,travel*3.2) + travel*travel*size.height*0.78
-            brush.u=u*(1-travel)
+            let gravity=CGFloat(clock)
+            brush.x += tx*u*min(1.7,gravity*2.7)
+            brush.y += ty*camera.tilt*u*min(1.7,gravity*2.7) + gravity*gravity*size.height*0.78
+            brush.u=u*(1-gravity*gravity)
             if travel < 0.97 { brush.robot(new.active,pose) }
         } else if ascent<1 {
             let scale:CGFloat = shifting ? abs(2*travel-1):1
             if shifting || (recoil && distance>1) {
                 let trail = CGFloat(sin(Double.pi*t))
-                brush.line(ice.opacity(Double(trail)*0.46),0.065,(a.x-brush.x)/u,(a.y-brush.y)/u,(b.x-brush.x)/u,(b.y-brush.y)/u)
                 brush.glow(ice,0,-0.6,1.8*trail,2.4*trail)
             }
             brush.dot(ink(0x0b1020,0.52),0,0.04,1.35*scale*(1-fall),0.58*scale*(1-fall))

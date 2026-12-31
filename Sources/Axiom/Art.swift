@@ -56,25 +56,27 @@ struct Painter {
     }
     func crate(_ camera:Camera,_ full:Bool) {
         let c = full ? ice:warm
-        let dark = full ? ink(0x176060):ink(0x99431c)
-        let side = full ? ink(0x219e8c):ink(0xe27424)
-        dot(ink(0x100b0b,0.43),0,0.1,1.8,0.86)
-        let pts = camera.corners(0.72)
-        slab(pts,-0.83,0.86,c,side,dark)
-        slab(camera.corners(0.56),-0.835,0,full ? ink(0xb9fff1):ink(0xffde9c),c,c)
-        slab(camera.corners(0.35),-0.84,0,side,c,c)
-        slab(camera.corners(0.24),-0.85,0,c,c,c)
+        let dark=ink(0x262528), metal=ink(0x535154)
+        let pts=camera.corners(0.74)
+        slab(pts,-0.83,0.84,ink(0xaba395),metal,dark)
+        slab(camera.corners(0.67),-0.842,0,dark,c,c)
+        slab(camera.corners(0.53),-0.85,0,c,c,c)
+        slab(camera.corners(0.34),-0.86,0,full ? ink(0xb9fff1):ink(0xffdd95),c,c)
         for i in 0...3 {
             let a=pts[i], b=pts[(i+1)%4]
             if a.x<=b.x { continue }
-            for j in 1...3 {
-                let t=CGFloat(j)*0.108
+            for j in 0...1 {
+                let t:CGFloat=j==0 ? 0.08:0.15
                 let l=a.x*(1-t)+b.x*t, r=b.x*(1-t)+a.x*t
                 let ly=a.y*(1-t)+b.y*t, ry=b.y*(1-t)+a.y*t
-                poly(j==1 ? ink(0x3c2b2c):(j==2 ? c:dark),l,ly-0.83+t,r,ry-0.83+t,r,ry-t,l,ly-t)
+                poly(j==0 ? ink(0x1d1b1b):c,l,ly-0.83+t,r,ry-0.83+t,r,ry-t,l,ly-t)
+            }
+            for k:CGFloat in [0.34,0.5,0.66] {
+                let x=a.x+(b.x-a.x)*k, y=a.y+(b.y-a.y)*k
+                line(dark,0.052,x,y-0.54,x,y-0.28)
             }
         }
-        glow(c,0,-0.75,2,1.7)
+        glow(c,0,-0.75,1.8,1.2)
     }
     func gate(_ powered:Bool) {
         let light = powered ? ice:violet

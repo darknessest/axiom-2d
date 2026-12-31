@@ -23,12 +23,19 @@ struct Shot {
             length=max(length,v.x*d.x+v.y*d.y)
         }
         distance=Double(length)
-        progress=clamp01((t-0.09)/0.70)
+        let elapsed=clamp01((t-0.135)/0.73)
+        // Friction dissipates the initial impulse. The last part of the
+        // travel is slower, with a little velocity left for the catch.
+        progress=elapsed*(1.72-0.72*elapsed)
         position=Double(length)*progress
     }
     func offset(_ p:Cell) -> Double {
         let v=p-source
         return Double(v.x*direction.x+v.y*direction.y)
+    }
+    func impactTime(_ p:Cell) -> Double {
+        let q=clamp01(offset(p)/distance)
+        return 0.135+0.73*(1.72-sqrt(1.72*1.72-2.88*q))/1.44
     }
     func travel(_ a:Cell,_ b:Cell) -> CGFloat {
         CGFloat(clamp01((position-offset(a))/max(1,offset(b)-offset(a))))
@@ -62,15 +69,13 @@ extension Painter {
         }
     }
 
-    func pathLights(_ camera:Camera,_ start:Cell,_ end:Cell,_ caught:Bool,_ time:Double) {
-        let a=camera.center(start), b=camera.center(end)
-        let dx=(b.x-a.x)/u, dy=(b.y-a.y)/u
-        let color=caught ? warm:ink(0xff463d)
-        for k in 0..<8 {
-            let t=CGFloat((Double(k)+time*2.7).truncatingRemainder(dividingBy:8)/8)
-            let x=dx*t, y=dy*t-0.72-0.85*4*t*(1-t)
-            dot(color,x,y,0.11,0.11)
+    func lock(_ color:Color,_ extent:CGFloat,_ z:CGFloat) {
+        for a:CGFloat in [-1,1] {
+            for b:CGFloat in [-1,1] {
+                let x=a*extent, y=b*extent*0.52+z
+                line(color,0.055,x,y,x-a*0.21,y)
+                line(color,0.055,x,y,x,y-b*0.14)
+            }
         }
-        ring(color,0.83,0,0.05)
     }
 }

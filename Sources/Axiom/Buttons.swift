@@ -14,6 +14,13 @@ struct Glyph:View {
                 p.addEllipse(in:CGRect(x:0,y:15,width:4,height:4))
                 p.addEllipse(in:CGRect(x:12,y:12,width:4,height:4))
                 if shape=="Muted" { move(1,1);line(23,23) }
+            case "Close": move(5,5);line(19,19);move(5,19);line(19,5)
+            case "Back": move(15,4);line(7,12);line(15,20)
+            case "Undo": move(9,4);line(3,10);line(9,16);move(3,10);line(16,10);line(20,14);line(20,21)
+            case "Reset": move(3,4);line(3,11);line(10,11);move(3,11);line(10,4);line(17,4);line(21,9);line(21,16);line(16,21);line(8,21);line(5,18)
+            case "Hint": move(12,2);line(21,12);line(12,22);line(3,12);line(12,2);move(12,8);line(12,16)
+            case "Grid":
+                for x:CGFloat in [3,14] { for y:CGFloat in [3,14] { move(x,y);line(x+7,y);line(x+7,y+7);line(x,y+7);line(x,y) } }
             case "Power":
                 move(13,1);line(4,14);line(11,14);line(10,23);line(20,9);line(13,9);line(13,1)
             default:
@@ -29,8 +36,7 @@ extension Console {
             ZStack {
                 Circle().fill(ink(0x1c191d,0.82))
                 Circle().stroke(ink(0xece5dd,0.22),lineWidth:1)
-                if symbol=="Help" { Text("?").font(.system(size:20,weight:.medium)) }
-                else { Glyph(shape:symbol) }
+                Glyph(shape:symbol)
             }.frame(width:44,height:44)
         }.accessibilityLabel(symbol)
     }
