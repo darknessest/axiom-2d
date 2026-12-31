@@ -1,0 +1,72 @@
+name: Release Axiom
+"on":
+  workflow_dispatch:
+  push:
+    tags: ['v*.*.*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: macos-latest
+    if: github.event.repository.private == true
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Replay all chamber solutions
+        run: bash Tests/replay.sh
+
+      - name: Compile the device target
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project Axiom.xcodeproj -scheme Axiom \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Check and package Axiom
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          app=DerivedData/Build/Products/Release-iphoneos/Axiom.app
+          plutil -lint "$app/Info.plist"
+          test "$(plutil -extract CFBundleExecutable raw "$app/Info.plist")" = Axiom
+          test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = iPhoneOS
+          test -x "$app/Axiom"
+          xcrun lipo "$app/Axiom" -verify_arch arm64
+          mkdir Payload
+          ditto "$app" Payload/Axiom.app
+          zip -qry Axiom.ipa Payload
+          unzip -tq Axiom.ipa
+          shasum -a 256 Axiom.ipa
+
+      - name: Publish private release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          tag="build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          if [[ "$REF_TYPE" == tag ]]; then
+            [[ "$REF_NAME" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+            tag="$REF_NAME"
+          fi
+          shasum -a 256 Axiom.ipa > Axiom.ipa.sha256
+          gh release create "$tag" Axiom.ipa Axiom.ipa.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Axiom $tag" \
+            --notes "Unsigned ARM64 build for iOS 17+. Import Axiom.ipa into your compatible setup. Built from $GITHUB_SHA."
