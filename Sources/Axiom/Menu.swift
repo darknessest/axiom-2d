@@ -62,6 +62,7 @@ extension Console {
                 .opacity(history.isEmpty || done || committed ? 0.36:1)
             row("Restart room","Reset",{load(index)})
             row("Chambers","Grid",{show(2)})
+            row("Live experiments","Power",{silenceImpacts(); openLab()})
             row("Field notes","Hint",{show(3)})
             #if os(iOS)
             row(mute ? "Sound off":"Sound on",mute ? "Muted":"Sound",{silenceImpacts();mute.toggle();music(index,mute)})

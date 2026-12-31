@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 
 @main struct Game: App {
-    var body: some Scene { WindowGroup { Console() } }
+    var body: some Scene { WindowGroup { AxiomRoot() } }
 }
 
 func digits(_ n:Int) -> String { n < 10 ? "0"+String(n):String(n) }
@@ -17,6 +17,7 @@ struct Console:View {
         return panel==0 ? 1.0/24.0 : 1.0/12.0
     }
     #endif
+    var openLab:()->Void = {}
     @AppStorage("axiomSolved") var solved = 0
     @AppStorage("axiomLastRoom") var lastRoom = -1
     @State private var restored = false

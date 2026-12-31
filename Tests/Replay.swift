@@ -1,6 +1,7 @@
 // Run with the pure Swift sources in the repository root using Tests/replay.sh
 @main struct Replay {
     static func main() {
+        Machines.run()
         let answers = Array(CommandLine.arguments.dropFirst())
         precondition(answers.count == rooms.count)
         precondition(resumeRoom(-1,0)==0 && resumeRoom(-1,8)==8)

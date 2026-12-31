@@ -20,6 +20,14 @@ Open `Axiom.xcodeproj`, select the **Axiom** scheme and an iOS 17+ simulator, an
 
 ## Device check
 
+1. Hold anywhere in The Bell. The head should heat up and stripes should appear across both panes. Lift when prompted. Check the glass sounds and haptic impacts, then restart from the upper-left menu and repeat.
+2. In Undertow, drag between the three amber ports. Verify that coasting fragments retain their motion and that filled ports turn mint. Pause and resume while the fragments are moving.
+3. In Eclipse, hold a ring until two moons lock together. Keeping your finger down should leave two clocks coupled. Lift and hold again for the eclipse.
+4. In The Ascent, drag far down and return to the same point without lifting. The capsule should end exactly where it began. Now release after each downward stroke. Check that the upper clamps open and the craft leaves the shaft.
+5. Rotate, restart and relaunch. Check that the last experiment reopens, the discoveries stay recorded and sound and haptic preferences survive. Enter **Original chambers** and choose **Live experiments** to return. The two modes have independent progress.
+
+### Original chambers
+
 Use an iPhone with haptics enabled. In First Impulse, swipe down-left into the field, tap the first cube and wait for the magnetic catch. Tapping the rubble two tiles away should leave the robot in place. Tapping the adjacent tile should advance it one step. Undo the step. The blue field should buzz briefly. The launch, fracture and catch should feel distinct. Walk two steps down-right, then push up-right without One-way force to test a recoil fall. Repeat with sound muted and then with haptics disabled. Check that restarting after several quick swipes cancels pending footsteps.
 
 Finish First Impulse and advance to Kickback. Close and reopen the app. It should open on Kickback with the room reset. Replay First Impulse from Chambers and repeat the check. Progress should still allow entry into Kickback.

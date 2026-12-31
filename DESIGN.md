@@ -1,10 +1,38 @@
 # Axiom • field notes
 
+## Live experiments
+
+The little maintenance robot is a witness. The player supplies an exception to a law of nature, then lets the machine show the consequence. Every instrument works with one finger. Discovery leaves the apparatus running until the player taps to descend.
+
+| Shaft | Ordinary behavior | What your touch changes | What to watch |
+| --- | --- | --- | --- |
+| The Bell | Friction cools a swing | A hold feeds energy into the moving arm and reinforces the glass | Release and the field drops before the swing dies. Both panes can break on a single charge. |
+| Undertow | Loose fragments coast in an evacuated vessel | The tip of your finger becomes a moving gravity well | Draw debris through all three amber ports. Try letting go early so the shards coast in. |
+| Eclipse | The moons share a clock, so they never catch one another | Hold anywhere on one orbit to stop its local clock | Two moons passing the same bearing couple magnetically. Lift and catch the third. |
+| The Ascent | An internal weight cannot propel a closed capsule by cycling | A downward stroke has a reaction. The return stroke has none if you lift your finger. | Try pulling down and sliding back up without letting go. The capsule returns to its starting point. Repeat the pull and lift off instead. |
+
+These are invented physics. The pendulum has a small escapement and a governor. The gravity well has a swirling core and the glass dissipates some energy on impact. The orbital magnets latch within a small angular tolerance. The capsule has travel limits, and the spring returns the weight without reacting against the hull. The unbalanced return is the original action–reaction experiment.
+
+Each machine advances in steps of 1/120 second. Opening the menu pauses the simulation. Choosing a machine or using restart resets the apparatus. On iOS, the menu shares the campaign's sound and haptic settings. The Cloud preview is silent.
+
+### Further experiments on the drawing board
+
+These are sketches for a possible second descent. The four machines above are playable.
+
+* **The missing second — causality.** A train of sparks begins to reverse just before a blast. Your finger draws a crack through a pane that already shattered. Rewind to find a cause that would have thrown the fragments along the paths you saw. An impossible crack makes the future change in front of you.
+* **A room with one side — orientation.** Run a finger around a steel band. Your light comes back underneath your hand. The robot on the other side follows the light. Trace half a circuit, twist the band and retrace your path to bring the two faces together.
+* **Borrowed weight — equivalence.** A tower rests on the blade of a knife. Brush upward along its spine to move its gravitational mass into the crown. Its inertia stays in the base. Tip the whole skyline without pushing it, then catch it by sliding the weight back down.
+* **The second hand — identity.** A casting machine stamps a copy of the object you touch. Every copy shares a single velocity. Drag a feather falling down one shaft to slow a building falling down another. When the feather lands, the stopped building hangs silently above the robot.
+* **The listener — observation.** A demolition wave can only cross parts of the facility outside the circle of your light. Follow the robot with your finger to keep it safe. The path behind it disappears each time you look away.
+* **Return flight — combining laws.** The sealed engine from The Ascent drifts back through Undertow. Its internal mass is now loose shards. You have to collect them inside the travelling hull before you can make a stroke. Every lift cancels recoil but also releases the swarm.
+
+## Original chambers
+
 In First Impulse, swipe down and right toward the cube beside the robot. The ribbed steel wall at its back absorbs the recoil. The cube blasts through cracked concrete, crosses a gap and snaps onto a gold magnet. Walk onto the rubble. Try pushing the second cube without changing the law. This time there is nothing behind the robot to catch it.
 
 Each room has one law and two settings. Neither setting alone can reach the exit. The law’s name appears with the room title and fades away. Tap the bolt to change the law and watch the room respond. Drag the bolt to dock it on the other side. The menu’s Field notes explain the rule and offer an optional clue.
 
-## How to play
+### How to play
 
 Swipe along either floor axis. A tap can move to a neighboring tile or push a neighboring cube. A distant tap does nothing. Use swipes for leaps, edge crossings and drops. Outside Free Fall, drag sideways to rotate the room. Movement follows the visible floor axes. Turning the camera never changes the law.
 
