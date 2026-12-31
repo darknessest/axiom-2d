@@ -6,9 +6,9 @@ Axiom uses a turn-based grid with finite launch energy, momentum transfer and ac
 
 ## How to play
 
-Swipe diagonally to walk or push. Each swipe commits one move. Drag horizontally to rotate the room outside Free Fall. The background stays fixed. The direction follows the slopes of the floor even after a turn. Restart restores the starting angle used in hints. Use diagonal swipes near edges or when a tide is running. Mint dots show possible robot landing positions. Open the upper-left menu for undo, restart and the native sound and haptic controls. Undo works one step at a time, including power changes.
+Tap an adjacent tile to walk one step, or tap a neighboring cube to push it. Each tap addresses one physical neighbor on your deck. Distant taps do nothing. Swipe diagonally to walk, push, leap or cross a seam. Drag horizontally to rotate the room outside Free Fall. The background stays fixed. The direction follows the slopes of the floor even after a turn. Restart restores the starting angle used in hints. Use diagonal swipes near edges or when a tide is running. Mint dots show possible robot landing positions. Open the upper-left menu for undo, restart and the native sound and haptic controls. Undo works one step at a time, including power changes.
 
-Blue curtains between steel emitters hold the robot and flying cargo on the deck. They also absorb recoil. Unguarded edges allow a fall. The robot's red edge lights follow the selected power. Mint dots mark safe destinations, including a safe skip over a gap or a crossing through an active seam. Swiping toward an adjacent cube commits to a push, including its recoil. Missing a landing restarts the chamber and clears its undo history.
+Blue curtains between steel emitters hold the robot and flying cargo on the deck. They also absorb recoil. Unguarded edges allow a fall. The robot's red edge lights follow the selected power. Mint dots mark safe destinations, including a safe skip over a gap or a crossing through an active seam. Pushing a cube by tap or swipe commits to the recoil too. Missing a landing restarts the chamber and clears its undo history.
 
 ### Reciprocity
 

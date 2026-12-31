@@ -20,7 +20,7 @@ Open `Axiom.xcodeproj`, select the **Axiom** scheme and an iOS 17+ simulator, an
 
 ## Device check
 
-Use an iPhone with haptics enabled. In First Impulse, swipe down-left into the field, swipe down-right toward the first cube and wait for the magnetic catch. The blue field should buzz briefly. The launch, fracture and catch should feel distinct. Walk two steps down-right, then push up-right without Follow Through to test a recoil fall. Repeat with sound muted and then with haptics disabled. Check that restarting after several quick swipes cancels pending footsteps.
+Use an iPhone with haptics enabled. In First Impulse, swipe down-left into the field, tap the first cube and wait for the magnetic catch. Tapping the rubble two tiles away should leave the robot in place. Tapping the adjacent tile should advance it one step. Undo the step. The blue field should buzz briefly. The launch, fracture and catch should feel distinct. Walk two steps down-right, then push up-right without Follow Through to test a recoil fall. Repeat with sound muted and then with haptics disabled. Check that restarting after several quick swipes cancels pending footsteps.
 
 Finish First Impulse and advance to Kickback. Close and reopen the app. It should open on Kickback with the room reset. Replay First Impulse from Chambers and repeat the check. Progress should still allow entry into Kickback.
 

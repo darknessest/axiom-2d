@@ -12,6 +12,7 @@ struct Chamber<Labels:View>:View {
     let victory:Double
     let flash:Double
     let blocked:Cell?
+    let tapStep:(Cell)->Void
     let changeReach:()->Void
     let turn:(Int,Double)->Void
     let step:(Cell)->Void
@@ -351,10 +352,10 @@ struct Chamber<Labels:View>:View {
                         } else if !isCliff(index) && abs(x)>9 && abs(x)>abs(y)*2.8 {
                             let n=abs(x)>30 ? (x>0 ? 1:-1) : 0
                             turn(n,Double(x)*0.009)
-                        } else if isCliff(index) && abs(x)<=9 && abs(y)<12 && !deckLocked(index,run) && time>=motion.end {
+                        } else if abs(x)<=9 && abs(y)<12 && time>=motion.end {
                             // The amber bolt changes reach. It never initiates a drop.
                             let camera=Camera(geo.size,index,angle)
-                            for (lip,d) in decks[index].lips where lip==run.bot {
+                            for (lip,d) in decks[index].lips where lip==run.bot && !deckLocked(index,run) {
                                 guard dropTarget(index,lip,d,run.active)==nil,
                                       let to=dropTarget(index,lip,d,!run.active) else { continue }
                                 let bolt=camera.fallPoint(lip,to,0.68)
@@ -364,6 +365,7 @@ struct Chamber<Labels:View>:View {
                                     return
                                 }
                             }
+                            if let d=camera.tappedNeighbor(v.location,run) { tapStep(d) }
                         }
                     })
         }

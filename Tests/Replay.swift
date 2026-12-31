@@ -11,7 +11,11 @@
         let west = Cell(-1,0), east = Cell(1,0), north = Cell(0,-1)
         let south=Cell(0,1)
         guard case .blocked=stepResult(0,first,west) else { fatalError("walked through steel") }
+        precondition(adjacentStep(0,first,Cell(2,3))==east)
+        precondition(adjacentStep(0,first,Cell(3,3))==nil)
         let fired=advance(0,first,east)
+        precondition(adjacentStep(0,fired,Cell(2,3))==east)
+        precondition(adjacentStep(0,fired,Cell(3,3))==nil)
         precondition(fired.bot==first.bot && fired.cubes.contains(Cell(5,3)))
         precondition(fired.rubble==[Cell(3,3)] && first.rubble.isEmpty)
         var exposed=advance(0,advance(0,fired,east),east)
@@ -107,7 +111,15 @@
         var seam=Run(rooms[20])
         seam.bot=Cell(0,3)
         guard case .fell=stepResult(20,seam,west) else { fatalError("closed rim") }
+        precondition(adjacentStep(20,seam,Cell(1,3))==east)
         seam.active=true
+        precondition(adjacentStep(20,seam,Cell(6,3))==nil)
+        precondition(adjacentStep(20,seam,Cell(-1,3))==nil)
+        precondition(adjacentStep(20,seam,Cell(1,3))==east)
+        precondition(adjacentStep(20,seam,Cell(2,3))==nil)
+        var leap=Run(rooms[16])
+        leap.active=true
+        precondition(adjacentStep(16,leap,leap.bot+east)==nil)
         precondition(advance(20,seam,west).bot==Cell(6,3))
         // Free Fall locks only the departure lips of unfinished decks.
         var shaft=Run(rooms[4])
@@ -117,6 +129,7 @@
         shaft=advance(4,advance(4,shaft,east),east)
         precondition(!deckLocked(4,shaft))
         let landingPad=Cell(4,4)
+        precondition(adjacentStep(4,shaft,landingPad)==nil)
         precondition(landing(4,shaft,south) == .drop(landingPad))
         shaft.active=false
         precondition(cliffSwipe(4,shaft,0,60)==nil)

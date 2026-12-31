@@ -113,6 +113,16 @@ func stepTarget(_ index:Int,_ state:Run,_ d:Cell) -> Cell {
     return state.bot+d
 }
 
+// A tap identifies a physical neighbor. Only a swipe may initiate a
+// crossing, a leap, or a drop. Recoil and other forced motion still apply.
+func adjacentStep(_ index:Int,_ state:Run,_ target:Cell) -> Cell? {
+    let d=target-state.bot
+    guard vectors.contains(d), rooms[index].tile(target) != " ",
+          tier(index,target)==tier(index,state.bot),
+          stepTarget(index,state,d)==target else { return nil }
+    return d
+}
+
 func stepResult(_ index:Int, _ state:Run, _ d:Cell) -> Step {
     let room = rooms[index]
     if room.field(state.bot,d) { return .blocked }

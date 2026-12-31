@@ -39,9 +39,9 @@ extension Console {
                 Text("Each gold crystal fills one diamond on the exit. Collect them all, then enter when it glows mint.")
             }
             if isCliff(index) {
-                Text("The view stays fixed. Swipe diagonally to walk. Swipe down to drop onto the mint ring. An amber bolt means change reach.")
+                Text("The view stays fixed. Tap a neighbor or swipe diagonally to walk. Swipe down to drop onto the mint ring. An amber bolt means change reach.")
             } else {
-                Text("Swipe diagonally to walk or push. Drag sideways to rotate.")
+                Text("Tap a neighboring tile or cube. Swipe diagonally to move, leap or cross a seam. Drag sideways to rotate.")
             }
             Text("Tap the bolt for power. Drag it to swap sides.")
             Text("Blue fields hold. Open edges drop away.")

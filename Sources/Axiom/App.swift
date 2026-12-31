@@ -80,7 +80,7 @@ struct Console:View {
         orbit = Orbit()
         arrive()
     }
-    // One directional swipe commits one move, even across a seam.
+    // One gesture commits one move, even across a seam.
     func move(_ d:Cell) {
         let timestamp=now()
         guard !done && !committed && motion.end-timestamp<0.66 else { return }
@@ -210,7 +210,7 @@ struct Console:View {
             Observatory(time:time,index:index,surge:sin(extraction.discharge*Double.pi))
             Chamber(index:index,run:run,motion:current,signals:signals,angle:orbit.angle(time),time:time,entry:entry,
                     victory:victory,flash:message.isEmpty || blocked == nil ? 0:1-clamp01((time-lastBlock)/0.78),
-                    blocked:blocked,changeReach:toggle,turn:turn,step:{ move(isCliff(index) ? $0:orbit.direction($0)) }) {
+                    blocked:blocked,tapStep:move,changeReach:toggle,turn:turn,step:{ move(isCliff(index) ? $0:orbit.direction($0)) }) {
                 ifTitle(time,size)
             }.allowsHitTesting(!opening && !done)
             roundKey("Chambers",{show(1)}).opacity(1-cover)

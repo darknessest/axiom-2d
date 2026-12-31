@@ -90,6 +90,30 @@ struct Camera {
         let x=CGFloat(p.x), y=CGFloat(p.y)
         return CGPoint(x:cx+unit*(a*x+b*y),y:cy+unit*(tilt*(-b*x+a*y)+CGFloat(tier(index,p))*Self.deckHeight))
     }
+    // Hit testing returns a world direction, so the orbit transform used
+    // for screen-relative swipes must not be applied a second time.
+    func tappedNeighbor(_ point:CGPoint,_ state:Run) -> Cell? {
+        // Cargo is drawn over the floor and walls. A distant crate also
+        // occludes the tile behind it, even if that tile is adjacent.
+        for cell in depth.reversed() where state.cubes.contains(cell) {
+            let at=center(cell)
+            let x=(point.x-at.x)/unit, y=(point.y-at.y)/unit
+            if abs(x)<0.65 && y >= -1.12 && y<=0.10 {
+                return adjacentStep(index,state,cell)
+            }
+        }
+        for cell in depth.reversed() {
+            let at=center(cell)
+            let x=(point.x-at.x)/unit, y=(point.y-at.y)/unit
+            let raised=rooms[index].wall(cell) && !state.rubble.contains(cell)
+            let dy=raised ? y+max(0,min(1.1,-y)):y
+            // Invert the projected tile axes at the actual deck height.
+            let i=(a*x-b*dy/tilt)*0.5
+            let j=(b*x+a*dy/tilt)*0.5
+            if abs(i)<=0.5 && abs(j)<=0.5 { return adjacentStep(index,state,cell) }
+        }
+        return nil
+    }
     func corners(_ scale:CGFloat) -> [CGPoint] {
         let x=(a+b)*scale*0.5, y=(a-b)*scale*0.5
         return [CGPoint(x:x,y:y*tilt),CGPoint(x:-y,y:x*tilt),
