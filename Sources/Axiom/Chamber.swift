@@ -1,6 +1,82 @@
 import Foundation
 import SwiftUI
 
+// An airborne body has a fixed world scale in the orthographic camera.
+// Its position in the draw order comes from horizontal depth, never
+// from screen Y, which also includes the distance below the floor.
+struct AirBody {
+    let point:CGPoint
+    let depth:CGFloat
+    let below:Bool
+    let opacity:Double
+    var stance:Stance?
+    var shadow:CGPoint?
+    var weight:CGFloat=0
+    var dustAge:Double = -1
+
+    func draw(_ brush:Painter,_ camera:Camera,_ active:Bool) {
+        guard opacity>0 else { return }
+        var body=brush
+        body.ctx.opacity=opacity
+        if let shadow, weight>0 {
+            body.x=shadow.x
+            body.y=shadow.y
+            body.dot(ink(0x0b1020,0.48*Double(weight)),0,0.04,1.35,0.58)
+            body.dot(ink(0x06080b,0.28*Double(weight)),0,0.03,0.89,0.38)
+        }
+        body.x=point.x
+        body.y=point.y
+        if let stance {
+            body.robot(active,stance)
+            body.landingDust(camera,dustAge,active ? 0.63:1)
+        } else { body.crate(camera,false) }
+    }
+}
+
+extension Camera {
+    func fallingRobot(_ path:Descent,_ clock:Double,_ time:Double,_ recoil:Bool) -> AirBody {
+        let f=path.sample(clock)
+        let x=CGFloat(f.x), y=CGFloat(f.y)
+        let level=CGFloat(tier(index,path.origin))
+        var pos=projected(x,y,level+CGFloat(f.height))
+        if path.rotating && f.stride<1 {
+            pos=quarterTurn(path.origin,path.target,CGFloat(f.transition))
+        }
+        let move=a*CGFloat(path.direction.x)+b*CGFloat(path.direction.y)
+        let facing=max(-1,min(1,move))*(recoil ? -1:1)
+        let step=path.phase || path.rotating || path.gliding || recoil
+        let cycle=path.reversed ? 1-clock:clock
+        let pose=Stance(time:time,progress:step ? cycle:f.stride,heading:facing,
+                        walking:!step,pushing:recoil,drop:CGFloat(f.flight),
+                        impact:CGFloat(f.compression),alert:0)
+        let fade=path.phase ? abs(2*f.transition-1):1
+        var body=AirBody(point:pos,depth:depthAt(x,y),below:f.height>0 && path.missed,
+                         opacity:f.visibility*fade,stance:pose)
+        // The shadow leaves the upper slab at its edge, then converges
+        // on the lower slab only once a landing is actually beneath us.
+        if f.height==0 && !path.phase && !path.rotating {
+            body.shadow=pos
+            body.weight=1-CGFloat(eased((f.stride-0.55)/0.45))
+        } else if !path.missed {
+            let contact=center(path.target)
+            body.shadow=contact
+            body.weight=CGFloat(eased((f.height-0.52)/0.48))
+            body.dustAge=f.impactAge
+        }
+        return body
+    }
+
+    func fallingCube(_ shot:Shot,_ clock:Double) -> AirBody {
+        let t=max(0,clock*shot.duration-shot.arrival)
+        let offset=CGFloat(shot.airborneOffset(clock))
+        let x=CGFloat(shot.source.x)+CGFloat(shot.direction.x)*offset
+        let y=CGFloat(shot.source.y)+CGFloat(shot.direction.y)*offset
+        let height=CGFloat(pow(t/Descent.airtime(false),2))
+        return AirBody(point:projected(x,y,height),depth:depthAt(x,y),below:true,
+                       opacity:1-eased((t-0.40)/0.22))
+    }
+}
+
 struct Chamber<Labels:View>:View {
     let index:Int
     let run:Run
@@ -27,14 +103,13 @@ struct Chamber<Labels:View>:View {
         let u=camera.unit
         let clock=motion.clock(time)
         let recovery=motion.ejected || motion.miss != nil
-        let origin=recovery && time>=motion.end ? motion.end:entry
-        let arrival = eased((time-origin)/0.58)
+        let arrival = eased((time-entry)/0.58)
         let missed = time < motion.end ? motion.miss:nil
         let shot=time<motion.end ? motion.flight:nil
         let contact=motion.boxArrival
         let pending=signals.filter { $0.start<=time && time<$0.end }.count
         let descending=tier(index,new.bot) != tier(index,old.bot)
-        let collecting=clock>=CrystalTransfer.pickup(descending)
+        let collecting=clock>=CrystalTransfer.pickup(descending,old.active)
         let chips=collecting ? new.chips:old.chips
         let loaded=deck.crystals-chips.count-pending
         let powered=(clock<contact ? old:new).powered(room) && pending==0
@@ -43,7 +118,7 @@ struct Chamber<Labels:View>:View {
         let visible=clock>0.70 || old==new
         let options:[Step]=visible && index<5 ? vectors.map { stepResult(index,new,$0) }:[]
         let legal=options.compactMap { $0.destination?.bot }
-        let showing=visible && missed==nil && shot==nil && victory<=0
+        let showing=visible && missed==nil && shot==nil && !descending && victory<=0
         var aim:(Cell,Cell,Bool)?
         var risk:Cell?
         if showing && index<4 {
@@ -83,7 +158,30 @@ struct Chamber<Labels:View>:View {
             }
             return max(hit,struck ? flash:0)
         }
-        for p in camera.depth {
+        let airborne=descending || missed != nil
+        var flyer:AirBody?
+        if airborne {
+            let path=Descent(index,old,new,missed)
+            flyer=camera.fallingRobot(path,clock,time,old.cubes != new.cubes)
+        } else if let shot, shot.lost && clock>=contact {
+            flyer=camera.fallingCube(shot,clock)
+        }
+        // Insert the falling body between the two depth groups. The exact
+        // projected slabs, supports, gates and walls occlude it as we turn.
+        var order=camera.depth
+        var split=order.count
+        if let body=flyer, body.below {
+            var back:[Cell]=[], front:[Cell]=[]
+            for p in order {
+                if camera.depthAt(CGFloat(p.x),CGFloat(p.y))>body.depth+0.0001 {
+                    front.append(p)
+                } else { back.append(p) }
+            }
+            split=back.count
+            order=back+front
+        }
+        for (slot,p) in order.enumerated() {
+            if slot==split { flyer?.draw(brush,camera,new.active) }
             let pt=camera.center(p)
             brush.x=pt.x
             let delay=CGFloat(p.x+p.y)*0.025
@@ -160,8 +258,8 @@ struct Chamber<Labels:View>:View {
         }
         let altitude=rise(new.bot)
         if cliffs {
-            let level=tier(index,new.bot)
-            let locked=deckLocked(index,new)
+            let level=tier(index,descending && !collecting ? old.bot:new.bot)
+            let locked=deckLocked(index,descending && !collecting ? old:new)
             let wasLocked=deckLocked(index,old) && !descending
             let retract=CGFloat(eased((clock-0.68)/0.31))
             let lift=locked ? CGFloat(1):(wasLocked ? 1-retract:0)
@@ -189,6 +287,7 @@ struct Chamber<Labels:View>:View {
             brush.y=pt.y+wave*u*0.12+rise(p)
             brush.chip()
         }
+        if split==order.count { flyer?.draw(brush,camera,new.active) }
         if let (from,to,safe)=aim {
             let at=camera.center(safe ? to:from)
             brush.x=at.x
@@ -216,24 +315,19 @@ struct Chamber<Labels:View>:View {
             brush.x=a.x+(b.x-a.x)*progress
             brush.y=a.y+(b.y-a.y)*progress+rise(p)
             let out=motion.ejected && shot != nil && room.tile(p)==" "
-            if !out && brush.u>0.01 { brush.contactShadow(camera) }
+            if out && clock>=contact { continue }
+            brush.contactShadow(camera)
             if let flight=shot, moving {
-                if out {
-                    let fall=CGFloat(clamp01((clock-contact)/(1-contact)))
-                    brush.y += fall*fall*size.height*0.68
-                    brush.u=u*(1-fall*fall)
-                } else {
-                    // A brief lift clears a single gap. Staying on the deck
-                    // keeps the mass grounded for the rest of the slide.
-                    let d=flight.direction
-                    let count=abs(start.x-p.x)+abs(start.y-p.y)
-                    var tile=start
-                    for k in 1...max(1,count) {
-                        tile=tile+d
-                        if room.tile(tile)==" " {
-                            let q=CGFloat(k)-CGFloat(count)*progress
-                            brush.y -= max(0,1-q*q)*0.34*u
-                        }
+                // A brief lift clears a single gap. Staying on the deck
+                // keeps the mass grounded for the rest of the slide.
+                let d=flight.direction
+                let count=abs(start.x-p.x)+abs(start.y-p.y)
+                var tile=start
+                for k in 1...max(1,count) {
+                    tile=tile+d
+                    if room.tile(tile)==" " && (!out || tile.inside && tile != p) {
+                        let q=CGFloat(k)-CGFloat(count)*progress
+                        brush.y -= max(0,1-q*q)*0.34*u
                     }
                 }
             }
@@ -268,7 +362,6 @@ struct Chamber<Labels:View>:View {
         let a=camera.center(old.bot), b=camera.center(new.bot)
         let travel=CGFloat(t)
         let distance=abs(old.bot.x-new.bot.x)+abs(old.bot.y-new.bot.y)
-        let dropping=descending
         let orbiting=index>=32 && old.active && new.active && distance>0
         let shifting=distance>1 && index>=12 && index<28
         if (28..<32).contains(index) && showing && new.lastStep != Cell(0,0) {
@@ -276,59 +369,31 @@ struct Chamber<Labels:View>:View {
             brush.y=b.y+altitude
             brush.memory(camera,new.lastStep,new.active)
         }
-        let pushing=old.cubes != new.cubes && !dropping && (index<4 || old.cubes.contains(new.bot))
-        let fall:CGFloat = missed != nil ? min(1,travel*3) : (dropping ? CGFloat(sin(t*Double.pi)):0)
+        let pushing=old.cubes != new.cubes
         let forward:CGFloat = (b.x-a.x)/max(u,abs(b.x-a.x))
         let recoil=pushing && index<4 && !new.active
-        let landing=CGFloat(max(0,1-abs(clock-0.89)*9))
         let heading=shot.map { camera.a*CGFloat($0.direction.x)+camera.b*CGFloat($0.direction.y) } ?? (recoil ? -forward:forward)
         let pose=Stance(time:time,progress:t,heading:heading,
                         walking:distance==1 && !recoil,pushing:pushing,
-                        drop:fall,impact:dropping ? landing:CGFloat(sequence.rails)*0.49,alert:CGFloat(flash))
+                        drop:0,impact:CGFloat(sequence.rails)*0.49,alert:CGFloat(flash))
         // The feet translate on the floor plane. Only a change of deck has
         // a vertical trajectory. Long spatial moves phase between endpoints.
-        let descent=CGFloat(clamp01(clock/0.84))
         let kick=CGFloat(clamp01((clock-0.08)/0.92))
         let ground=recoil ? kick*(2-kick):travel
-        let along:CGFloat = shifting ? (travel<0.5 ? 0:1):(dropping ? descent:ground)
+        let along:CGFloat = shifting ? (travel<0.5 ? 0:1):ground
         var location=camera.fallPoint(old.bot,new.bot,along)
         if orbiting {
             location=camera.quarterTurn(old.bot,new.bot,travel)
         }
         brush.x=location.x
         brush.y=location.y+altitude
-        if let d=missed {
-            let tx=camera.a*CGFloat(d.x)+camera.b*CGFloat(d.y)
-            let ty = -camera.b*CGFloat(d.x)+camera.a*CGFloat(d.y)
-            var gravity=CGFloat(clock)
-            // A failed glide still travels to the last solid tile. A
-            // resonant misstep falls from the far copy of the mark.
-            if old.active && (8..<16).contains(index) {
-                let edge=earlyTarget(index,old,d)-d
-                if edge != old.bot {
-                    let end=camera.center(edge)
-                    let part=CGFloat(clamp01(clock/0.48))
-                    if index<12 {
-                        brush.x=a.x+(end.x-a.x)*part
-                        brush.y=a.y+(end.y-a.y)*part
-                    } else {
-                        if part>0.5 { brush.x=end.x; brush.y=end.y }
-                        brush.u=u*abs(2*part-1)
-                    }
-                    gravity=CGFloat(clamp01((clock-0.48)/0.52))
-                }
-            }
-            brush.x += tx*u*min(1.7,gravity*2.7)
-            brush.y += ty*camera.tilt*u*min(1.7,gravity*2.7) + gravity*gravity*size.height*0.78
-            brush.u *= 1-gravity*gravity
-            if brush.u>0.01 { brush.robot(new.active,pose) }
-        } else if victory<=0 {
+        if !airborne && victory<=0 {
             let scale:CGFloat = shifting ? abs(2*travel-1):1
             if shifting || orbiting || (recoil && distance>1) {
                 let trail = CGFloat(sin(Double.pi*t))
                 brush.glow(ice,0,-0.6,1.8*trail,2.4*trail)
             }
-            brush.dot(ink(0x0b1020,0.52),0,0.04,1.35*scale*(1-fall),0.58*scale*(1-fall))
+            brush.dot(ink(0x0b1020,0.52),0,0.04,1.35*scale,0.58*scale)
             brush.u=u*scale
             if brush.u>0.01 { brush.robot(new.active,pose) }
         }
@@ -343,10 +408,6 @@ struct Chamber<Labels:View>:View {
         if recovery {
             let veil = 1-eased(abs(time-motion.end)/0.23)
             if veil>0 { context.fill(Path(CGRect(origin:.zero,size:size)),with:.color(night.opacity(veil))) }
-        }
-        if let _=missed {
-            let f=sin(t*Double.pi)
-            context.fill(Path(CGRect(origin:.zero,size:size)),with:.color(ink(0xb10f0a,0.17*f)))
         }
         brush.x=location.x
         brush.y=location.y+altitude

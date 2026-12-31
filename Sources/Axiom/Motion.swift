@@ -4,6 +4,116 @@ func now() -> Double { Date().timeIntervalSince1970 }
 func clamp01(_ x:Double) -> Double { min(1,max(0,x)) }
 func eased(_ x:Double) -> Double { let a = clamp01(x); return a*a*(3-2*a) }
 
+// Distances are measured in tiles along the floor and deck heights down
+// the shaft. Screen size and camera rotation never change a fall.
+struct Descent {
+    static let deckHeight=3.95
+    static let toeOff=0.24
+    static let strideSpeed=1.0/toeOff
+    static let settle=0.22
+    let origin:Cell
+    let edge:Cell
+    let direction:Cell
+    let target:Cell
+    let approach:Double
+    let span:Double
+    let reversed:Bool
+    let phase:Bool
+    let rotating:Bool
+    let gliding:Bool
+    let missed:Bool
+    let speed:Double
+    let limit:Double
+
+    static func airtime(_ low:Bool) -> Double { (low ? 2.5:1.5)/strideSpeed }
+    static func duration(_ low:Bool) -> Double { toeOff+airtime(low)+settle }
+    static func contact(_ low:Bool) -> Double { 1-settle/duration(low) }
+
+    init(_ index:Int,_ a:Run,_ b:Run,_ miss:Cell?) {
+        missed=miss != nil
+        reversed=tier(index,a.bot)>tier(index,b.bot)
+        let from=reversed ? b.bot:a.bot
+        let to=reversed ? a.bot:b.bot
+        origin=from
+        let cliff=isCliff(index)
+        span=Self.airtime(cliff && a.active)
+        let delta=to-from
+        let d=miss ?? Cell(delta.x.signum(),delta.y.signum())
+        direction=d
+        let destination=miss == nil ? to:(index>=8 ? stepTarget(index,a,d):from+d)
+        target=destination
+        gliding=(8..<12).contains(index) && a.active
+        rotating=index>=32 && a.active && missed
+        phase=missed && index>=12 && destination != from+d && !rotating
+        let lip=gliding ? destination-d:from
+        edge=lip
+        let run=Double(abs(lip.x-from.x)+abs(lip.y-from.y))
+        speed=cliff ? Self.strideSpeed:(gliding ? 6.4:(a.cubes != b.cubes ? 4.9:2.85))
+        approach=rotating ? 0.73:(phase ? 0.43:(run+1)/speed)
+        // A shortfall meets the vertical face of the next platform.
+        // Leave enough clearance for the chassis inside a one-tile well.
+        var stop=Double.infinity
+        if missed && !phase && !rotating {
+            var p=lip+d
+            for k in 1...7 {
+                if !p.inside { break }
+                if rooms[index].tile(p) != " " {
+                    let contact=Double(k)-0.5
+                    let depth=max(0,(contact-0.5)/(speed*span))
+                    if depth*depth>=Double(tier(index,p)-tier(index,from)) {
+                        stop=contact-0.24
+                        break
+                    }
+                }
+                p=p+d
+            }
+        }
+        limit=stop
+    }
+
+    var duration:Double { approach+(missed ? span*1.78+0.18:span+Self.settle) }
+    var release:Double { approach/duration }
+
+    struct Frame {
+        let x:Double
+        let y:Double
+        let height:Double
+        let flight:Double
+        let stride:Double
+        let compression:Double
+        let impactAge:Double
+        let transition:Double
+        let visibility:Double
+    }
+    func sample(_ clock:Double) -> Frame {
+        let seconds=(reversed ? 1-clock:clock)*duration
+        let age=seconds-approach
+        let air=max(0,age/span)
+        let f=missed ? air:min(1,air)
+        let progress=clamp01(seconds/approach)
+        let settleTime=(age-span)/Self.settle
+        let compression=missed ? 0:eased(settleTime/0.28)-eased((settleTime-0.28)/0.72)
+        var x=Double(origin.x), y=Double(origin.y)
+        if phase || rotating {
+            if progress>=0.5 { x=Double(target.x); y=Double(target.y) }
+        } else {
+            // Ramp up over the first half tile, then conserve the horizontal
+            // velocity of the last grounded foot through the descent.
+            let ramp=1/speed
+            var length=seconds<ramp ? 0.5*pow(seconds/ramp,2):speed*seconds-0.5
+            if !missed { length=min(length,0.5+speed*span) }
+            if length>limit { length=limit-0.10*(1-exp(-5*(length-limit))) }
+            x+=Double(direction.x)*length
+            y+=Double(direction.y)*length
+        }
+        let visible=missed ? 1-eased((air-1.10)/0.65):1
+        let stance=missed ? eased(air/0.62):eased(air/0.48)*(1-eased((air-0.65)/0.35))
+        return Frame(x:x,y:y,height:f*f,flight:stance,stride:progress,
+                     compression:compression,impactAge:settleTime,transition:eased(progress),
+                     visibility:visible)
+    }
+}
+
 // The final footfall is time zero, even on a queued multi-tile walk.
 // These same two mechanical stops drive the physical feedback on iOS.
 struct Extraction {
@@ -116,6 +226,7 @@ struct Shot {
     private var legs:[Leg]=[]
     private var offsets:[Cell:Double]=[:]
     private var arrivals:[Cell:Double]=[:]
+    private var transfers=0
     private(set) var distance=0.0
     private(set) var endSpeed=0.0
     private(set) var arrival=Shot.release
@@ -137,6 +248,7 @@ struct Shot {
             cell=cell+d
             if old.cubes.contains(cell) {
                 // Touching cubes trade momentum without an empty tile of travel.
+                transfers+=1
                 energy-=1
             } else {
                 let edge=lost && (!cell.inside || k+1==length)
@@ -166,6 +278,9 @@ struct Shot {
         return distance+(lost ? endSpeed*max(0,seconds-arrival):0)
     }
     func offset(_ p:Cell) -> Double { offsets[p] ?? distance }
+    // The last cube starts one tile farther along for each handoff.
+    // Those tiles cost energy but contribute no sliding distance.
+    func airborneOffset(_ clock:Double) -> Double { position(clock)+Double(transfers) }
     func impactTime(_ p:Cell) -> Double { (arrivals[p] ?? arrival)/duration }
     func travel(_ a:Cell,_ b:Cell,_ clock:Double) -> CGFloat {
         let span=Double(abs(a.x-b.x)+abs(a.y-b.y))
@@ -221,8 +336,12 @@ extension Motion {
                     }
                 }
             }
-            if miss != nil || ejected { emit(.drop,ejected ? boxArrival:0.15,1) }
-            else if drop { emit(.clamp,0.84,0.91) }
+            if ejected { emit(.drop,boxArrival,1) }
+            else if let miss { emit(.drop,Descent(index,a,b,miss).release,1) }
+            else if drop {
+                emit(.step,Descent.toeOff/Descent.duration(a.active),0.42)
+                emit(.clamp,Descent.contact(a.active),a.active ? 0.70:0.98)
+            }
             else if walking {
                 let delta=b.bot-a.bot
                 if index<4 && !moving.isEmpty && !b.active { emit(.step,0.88,0.88) }
@@ -253,7 +372,7 @@ struct CrystalTransfer {
     let start:Double
     static let duration=0.43
     var end:Double { start+Self.duration }
-    static func pickup(_ falling:Bool) -> Double { falling ? 0.84:0.80 }
+    static func pickup(_ falling:Bool,_ low:Bool) -> Double { falling ? Descent.contact(low):0.80 }
     static func offset(_ slot:Int,_ count:Int) -> CGFloat {
         (CGFloat(slot)-CGFloat(count-1)*0.5)*0.32
     }
@@ -266,7 +385,7 @@ extension Motion {
             let (a,b)=pair
             guard a.chips.count>b.chips.count else { continue }
             let drop=tier(index,a.bot) != tier(index,b.bot)
-            let phase=CrystalTransfer.pickup(drop)
+            let phase=CrystalTransfer.pickup(drop,a.active)
             signals.append(CrystalTransfer(source:b.bot,slot:count-a.chips.count,
                                            start:start+(Double(i)+phase)*duration))
         }

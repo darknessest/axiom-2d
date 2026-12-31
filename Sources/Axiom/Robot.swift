@@ -30,7 +30,7 @@ struct Stance {
         let left = eased((glance-1.6)/0.38)-eased((glance-3.1)/0.6)
         let right = eased((glance-5.8)/0.42)-eased((glance-6.65)/0.32)
         scan = CGFloat(right-left)*(1-drive)
-        facing = heading*drive + scan*0.52
+        facing = heading*max(drive,drop) + scan*0.52*(1-drop)
     }
 }
 
@@ -45,17 +45,17 @@ extension Painter {
         let shell=ink(0xc5c5b7), edge=ink(0xfff9df), rim=ink(0xb7432c)
         let signal=active ? ice:ink(0xff7139)
         let f=pose.facing
-        let lean=0.135*f+pose.stride*0.026
-        let load=pose.impact*0.19+pose.brace*0.095
+        let lean=(0.135+pose.fall*0.09)*f+pose.stride*0.026
+        let load=pose.impact*0.26+pose.brace*0.095
         let shoulder:CGFloat = -1.32+load+CGFloat(sin(pose.time*2.35))*0.012
         let waist:CGFloat = -0.85+load
         // Telescoping lower legs. One foot stays planted during weight transfer.
         for side:CGFloat in [-1,1] {
             let swing=max(0,pose.stride*side)
-            let heel = -0.095-0.155*swing+pose.fall*side*0.18
+            let heel = -0.095-0.155*swing-pose.fall*(0.14-0.11*side*f)
             let foot=side*0.205+side*pose.fall*0.12+0.105*pose.stride*side
-            let knee=foot+0.09*f-0.048*side
-            let joint=waist*0.55-0.04-swing*0.075
+            let knee=foot+0.09*f-0.048*side+0.12*side*pose.impact+0.11*pose.fall*f
+            let joint=waist*0.55-0.04-swing*0.075-pose.fall*0.14
             let hip=lean*0.48+0.125*side
             line(graphite,0.205,hip,waist,knee,joint)
             line(alloy,0.066,hip-0.04,waist,knee-0.04,joint)
@@ -76,12 +76,13 @@ extension Painter {
         body.plate(graphite,0,0.04,0.79,0.62,0.073)
         body.line(rim,0.043,0.37,-0.18,0.37,0.25)
         for side:CGFloat in [-1,1] {
-            let elbow=side*0.479+0.06*f
+            let elbow=side*(0.479+pose.fall*0.18)+0.06*f
+            let bend=0.27-pose.fall*(0.22+side*f*0.1)
             let wrist=side*(0.422+pose.fall*0.21)+pose.brace*0.21*f-side*0.08*pose.stride
-            let hand:CGFloat=0.56-side*pose.stride*0.143-pose.fall*0.70-pose.brace*0.27
-            body.line(graphite,0.158,side*0.39,0,elbow,0.27)
-            body.line(graphite,0.19,elbow,0.27,wrist,hand)
-            body.line(side<0 ? alloy:gunmetal,0.109,elbow,0.26,wrist,hand)
+            let hand:CGFloat=0.56-side*pose.stride*0.143-pose.fall*(0.38+side*f*0.22)-pose.brace*0.27
+            body.line(graphite,0.158,side*0.39,0,elbow,bend)
+            body.line(graphite,0.19,elbow,bend,wrist,hand)
+            body.line(side<0 ? alloy:gunmetal,0.109,elbow,bend,wrist,hand)
             body.plate(graphite,wrist,hand,0.204,0.207,0.046)
             body.line(alloy,0.035,wrist-0.066,hand,wrist+0.03,hand)
             let arm=side*0.393
@@ -109,5 +110,24 @@ extension Painter {
         body.line(optic,0.062,glass-0.135,-0.31,glass+0.094,-0.333)
         body.line(edge,0.029,glass-0.103,-0.32,glass+0.017,-0.333)
         body.glow(optic,glass,-0.32,0.65,0.30)
+    }
+}
+
+extension Painter {
+    // Brass grit skips out from the two contact patches. Specks stay
+    // inside the landing tile, and settle under the robot's weight.
+    func landingDust(_ camera:Camera,_ age:Double,_ weight:CGFloat) {
+        guard age>0 && age<1 else { return }
+        let t=CGFloat(age)
+        for k in 0..<12 {
+            let angle=CGFloat(k)*2.399
+            let speed=CGFloat(3+k%4)*0.043
+            let radius=0.16+speed*t*(2-t)
+            let x=cos(angle)*radius, y=sin(angle)*radius
+            let lift=weight*t*(1-t)*CGFloat(k%3+1)*0.26
+            let size=CGFloat(2+k%3)*0.023*(1-t)
+            dot(ink(k%3==0 ? 0xf0d4ad:0x383c3d,0.84*(1-age)),camera.a*x+camera.b*y,
+                camera.depthAt(x,y)*camera.tilt-lift,size,size*0.7)
+        }
     }
 }

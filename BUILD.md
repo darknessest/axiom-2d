@@ -24,6 +24,10 @@ Use an iPhone with haptics enabled. In First Impulse, swipe down-left into the f
 
 Finish First Impulse and advance to Kickback. Close and reopen the app. It should open on Kickback with the room reset. Replay First Impulse from Chambers and repeat the check. Progress should still allow entry into Kickback.
 
+From the start of First Impulse, swipe up-right off the far edge. The deck should hide the robot as it falls. After the reset, rotate the room twice in the same direction and swipe down-left off that same edge. The robot should now pass in front of the deck. Neither fall should shrink the robot or lift the board on reset.
+
+In Open Shaft, swipe down-right twice to collect the crystal, then down-left with normal gravity. Watch the robot fall behind the middle platform. Repeat with low gravity. The robot should land on the middle platform, bend its knees and kick up dust in time with the impact sound and haptic. Undo should follow the same path back up.
+
 In Outer Circuit, turn on Edge Loop. Tapping the opposite side should leave the robot where it is. Swipe across the seam to travel. Rotate the room and check that the background piers stay fixed while floor markings and shadows follow the tiles.
 
 ## LiveContainer distribution

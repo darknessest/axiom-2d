@@ -88,7 +88,7 @@ struct Console:View {
         let state=run
         switch stepResult(index,state,d) {
         case .fell(let scene,let direction):
-            enqueue(Motion(states:[state,scene],start:timestamp,duration:1.04,miss:direction))
+            enqueue(Motion(states:[state,scene],start:timestamp,duration:Descent(index,state,scene,direction).duration,miss:direction))
             history=[]
             run=Run(room)
             message=scene.cubes != state.cubes ? "Recoil sent you over the edge. Restarting." : "Missed the ledge. Restarting."
@@ -120,7 +120,7 @@ struct Console:View {
             let delta=next.bot-state.bot
             let span=abs(delta.x)+abs(delta.y)
             var duration=heavy ? 0.48:0.34
-            if drop { duration=state.active ? 0.945:0.63 }
+            if drop { duration=Descent.duration(state.active) }
             else if let flight { duration=flight.duration }
             else if (8..<12).contains(index) && span>1 { duration=0.25+0.12*Double(span) }
             else if index>=32 && state.active { duration=0.73 }
@@ -146,7 +146,8 @@ struct Console:View {
             silenceImpacts()
             queue=[]
             signals=[]
-            motion=Motion(states:[run,prior],start:now())
+            let drop=tier(index,run.bot) != tier(index,prior.bot)
+            motion=Motion(states:[run,prior],start:now(),duration:drop ? 0.56:0.235)
             run=prior
         }
         message=""

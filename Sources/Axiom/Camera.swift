@@ -42,14 +42,20 @@ struct Camera {
     var depth:[Cell]
     // Constant projected height for each deck. At the fixed heading
     // adjacent decks never overlap, including in landscape.
-    static let deckHeight:CGFloat=3.95
-    // Project the same constant-velocity horizontal motion and accelerating
-    // vertical fall for the instrument trace, robot and reverse playback.
+    static let deckHeight=CGFloat(Descent.deckHeight)
+    func depthAt(_ x:CGFloat,_ y:CGFloat) -> CGFloat { a*y-b*x }
+    func projected(_ x:CGFloat,_ y:CGFloat,_ level:CGFloat) -> CGPoint {
+        CGPoint(x:cx+unit*(a*x+b*y),y:cy+unit*(tilt*depthAt(x,y)+level*Self.deckHeight))
+    }
+    // Draw the guide along the same parabola as the robot. The center
+    // of mass is supported until the half-tile lip.
     func fallPoint(_ from:Cell,_ to:Cell,_ t:CGFloat) -> CGPoint {
         let start=center(from), end=center(to)
         let h=CGFloat(tier(index,to)-tier(index,from))*Self.deckHeight*unit
-        let gravity=h>0 ? t*t:1-(1-t)*(1-t)
-        return CGPoint(x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y-h)*t+h*gravity)
+        if h<0 { return fallPoint(to,from,1-t) }
+        let distance=CGFloat(max(1,abs(from.x-to.x)+abs(from.y-to.y)))
+        let air=max(0,(distance*t-0.5)/(distance-0.5))
+        return CGPoint(x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y-h)*t+h*air*air)
     }
     init(_ size:CGSize,_ index:Int,_ theta:Double) {
         self.index=index
@@ -87,8 +93,7 @@ struct Camera {
         cy=size.height/2 - unit*(front+back)*0.5*tilt - unit*0.77
     }
     func center(_ p:Cell) -> CGPoint {
-        let x=CGFloat(p.x), y=CGFloat(p.y)
-        return CGPoint(x:cx+unit*(a*x+b*y),y:cy+unit*(tilt*(-b*x+a*y)+CGFloat(tier(index,p))*Self.deckHeight))
+        projected(CGFloat(p.x),CGFloat(p.y),CGFloat(tier(index,p)))
     }
     // Hit testing returns a world direction, so the orbit transform used
     // for screen-relative swipes must not be applied a second time.

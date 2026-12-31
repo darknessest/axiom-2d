@@ -87,6 +87,13 @@
         let lip=lost.arrival/lost.duration
         precondition(lost.distance==3.5 && lost.endSpeed>0)
         precondition(abs(lost.position(lip+0.2)+lost.position(lip)-2*lost.position(lip+0.1))<0.00001)
+        // A second cube crossing the edge must leave from its own lip.
+        var tandem=Run(rooms[1])
+        tandem.cubes.append(Cell(4,5))
+        guard case let .lost(pair)=stepResult(1,tandem,east) else { fatalError("missing transfer") }
+        let finalShot=Shot(tandem,pair,east,lost:true)
+        let release=finalShot.arrival/finalShot.duration
+        precondition(abs(finalShot.airborneOffset(release)-3.5)<0.00001)
         precondition(pushFraction(0,caught:false)==0 && pushFraction(1,caught:false)==1)
         precondition(pushFraction(0.99,caught:false)>pushFraction(0.99,caught:true))
         var previousSpeed=0.0
@@ -136,6 +143,51 @@
         shaft.active=false
         precondition(cliffSwipe(4,shaft,0,60)==nil)
         guard case .fell=stepResult(4,shaft,south) else { fatalError("short stride reached the far deck") }
+        // A shortfall and a clean landing must be indistinguishable until
+        // contact. Reverse playback follows the same points back to the lip.
+        func close(_ a:Double,_ b:Double) -> Bool { abs(a-b)<0.00001 }
+        func checkFall(_ i:Int,_ start:Run,_ d:Cell,_ pad:Cell) {
+            var end=start
+            end.bot=pad
+            let path=Descent(i,start,end,nil)
+            let undo=Descent(i,end,start,nil)
+            let strike=Descent.contact(start.active)
+            precondition(close(path.duration,Descent.duration(start.active)))
+            let lip=path.sample(path.release)
+            precondition(close(lip.height,0))
+            precondition(close(lip.x,Double(start.bot.x)+0.5*Double(d.x)))
+            precondition(close(lip.y,Double(start.bot.y)+0.5*Double(d.y)))
+            for n in 0...40 {
+                let t=Double(n)/40
+                let phase=path.release+(strike-path.release)*t
+                let down=path.sample(phase), up=undo.sample(1-phase)
+                precondition(close(down.height,t*t) && close(up.height,down.height))
+                precondition(close(down.x,up.x) && close(down.y,up.y))
+                precondition(close(down.x,lip.x+(Double(pad.x)-lip.x)*t))
+                precondition(close(down.y,lip.y+(Double(pad.y)-lip.y)*t))
+            }
+            precondition(close(path.sample(1).compression,0))
+            let motion=Motion(states:[start,end],duration:path.duration)
+            let sound=motion.contacts(i).first { $0.cue == .clamp }!
+            precondition(close(sound.delay,path.approach+path.span))
+            precondition(close(CrystalTransfer.pickup(true,start.active),strike))
+        }
+        let failure=Descent(4,shaft,shaft,south)
+        precondition(close(failure.sample(failure.release).height,0))
+        precondition(failure.sample(1).height>2 && failure.sample(1).visibility==0)
+        precondition(failure.sample(1).y<3.5)
+        let plunge=Descent(0,first,first,north)
+        precondition(plunge.sample(1).height>2 && plunge.sample(1).y<2)
+        var glide=Run(rooms[8])
+        glide.active=true
+        let track=Descent(8,glide,glide,east)
+        precondition(track.edge==earlyTarget(8,glide,east)-east)
+        precondition(close(track.sample(track.release).x,Double(track.edge.x)+0.5))
+        var echoFall=Run(rooms[28])
+        echoFall.active=true
+        echoFall.lastStep=east
+        let diagonal=Descent(28,echoFall,echoFall,south)
+        precondition(diagonal.target==echoFall.bot+south+east && diagonal.phase)
         for i in 4...7 {
             let r=rooms[i]
             var state=Run(r)
@@ -147,6 +199,7 @@
                         for active in [true,false] {
                             state.active=active
                             if let pad=dropTarget(i,state.bot,d,active) {
+                                checkFall(i,state,d,pad)
                                 precondition(tier(i,pad)==tier(i,state.bot)+1)
                                 precondition(cliffSwipe(i,state,0,60)==d)
                                 let dx=Double(d.x-d.y)*48

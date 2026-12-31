@@ -28,7 +28,9 @@ A ventilation drone runs beneath the music. Steps, sliding metal, fractures, fal
 
 The title appears briefly on entry with a soft metal chime. Gameplay has no persistent text. Each chamber has a quiet instrumental loop. The four original tracks rotate in a different order between chapters. In the upper-left menu, tap Sound on iOS to mute or resume. The app remembers your preference. Music uses the iOS ambient audio session, which respects silent mode. The cloud preview animates the same Swift scenes and runs without native audio or vibration.
 
-The maintenance robot scans the room with a narrow amber visor. Ordinary steps keep its feet on the deck. Quick swipes queue behind the current step. Pushes brace the arms, recoil slides the robot back and free falls accelerate toward the bottom of the shaft.
+The maintenance robot scans the room with a narrow amber visor. Ordinary steps keep its feet on the deck. Quick swipes queue behind the current step. Pushes brace the arms and recoil slides the robot back.
+
+The robot steps to the lip before it falls. It keeps its forward speed as gravity pulls it down. Its shadow leaves the upper deck and gathers under its boots as it approaches a landing. The knees compress on contact. A missed step carries the robot into the shaft, where nearer platforms and supports hide it from view. Rotating the camera changes which supports are in front. Undo retraces a successful drop along the same arc.
 
 A short push accelerates the crate under load and then lets it coast. A magnet catches it with some speed left. A launch starts with the same impulse regardless of the destination. Each broken panel and each transfer to a second crate reduces the remaining energy. Once a crate leaves the deck it keeps moving sideways as it falls. The impact sounds, haptics and visual effects use the same timeline.
 
