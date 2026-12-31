@@ -2,12 +2,20 @@
 
 A SwiftUI puzzle game about changing one law of the world at a time. Thirty-six rooms explore recoil, gravity, friction, shared locations, lattice spacing, joined boundaries, reflection, memory and rotation. Only the first four contain cargo. In the rest, the experiment is how to reach a place that ordinary steps cannot reach.
 
-[Download the latest unsigned IPA](https://github.com/darknessest/axiom-2d/releases/latest/download/Axiom.ipa) while signed into GitHub in Safari. From LiveContainer, use **+** and select the downloaded file. Releases may lag the source on main.
+## Install with LiveContainer
+
+Open **Sources → +** in LiveContainer and paste this URL.
+
+```text
+https://github.com/darknessest/axiom-2d/releases/latest/download/apps.json
+```
+
+[Download the latest unsigned IPA](https://github.com/darknessest/axiom-2d/releases/latest/download/Axiom.ipa) in Safari. From LiveContainer, use **+** and select the downloaded file. Releases may lag the source on main.
 
 Tap the adjacent orange cube or swipe down and right to fire it through the cracked concrete. Ribbed steel stays intact. A gold magnet catches it. Walk onto the rubble and activate One-way force before pushing the second cube. Blue fields absorb impacts. An open edge behind you can turn recoil into a fall.
 
 * [Play guide, design notes, and new experiments](DESIGN.md)
-* [Native builds and private IPA releases](BUILD.md)
+* [Native builds and IPA releases](BUILD.md)
 
 Open `Axiom.xcodeproj` with Xcode 16 or newer. The game has no external package dependencies.
 

@@ -14,7 +14,7 @@ permissions:
 jobs:
   package:
     runs-on: macos-latest
-    if: github.event.repository.private == true
+    if: github.repository == 'darknessest/axiom-2d'
     timeout-minutes: 12
     defaults:
       run:
@@ -65,7 +65,7 @@ jobs:
           unzip -tq Axiom.ipa
           shasum -a 256 Axiom.ipa
 
-      - name: Publish private release
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           REF_TYPE: ${{ github.ref_type }}
@@ -92,7 +92,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$GH_TOKEN" ]]; then
-            echo "Artifact mirror is disabled. The private release is ready."
+            echo "Artifact mirror is disabled. The GitHub release is ready."
             exit 0
           fi
           tag="build-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"

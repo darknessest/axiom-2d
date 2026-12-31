@@ -4,12 +4,12 @@ The native game targets iOS and iPadOS 17 or later in portrait and landscape. Xc
 
 ## Make an unsigned IPA on GitHub
 
-1. Put the **full repository** in a private GitHub repository. Include `Sources/`, `Tests/`, `Axiom.xcodeproj/` and the hidden `.github/workflows/ios.yml` file. The standalone Xcode ZIP only covers local builds.
+1. Use the full `darknessest/axiom-2d` checkout, including `Sources/`, `Tests/`, `Tools/`, `Axiom.xcodeproj/` and `.github/workflows/`. The standalone Xcode ZIP only covers local builds.
 2. On the default branch, open **Actions → Release Axiom → Run workflow** once. Alternatively, push a version tag like `v0.1.0`. Use one method per release. Branch pushes, pull requests and schedules do not trigger this workflow.
-3. The workflow replays all 36 solutions before compiling. It verifies the iPhoneOS target, ARM64 executable, twelve audio files and ZIP structure, then publishes **Axiom.ipa** with a SHA-256 checksum under **Releases**. Manual builds use a unique build tag. A version tag builds that specific commit. Only private repositories run the job.
+3. The workflow replays all 36 solutions before compiling. It verifies the iPhoneOS target, ARM64 executable, twelve audio files and ZIP structure, then publishes **Axiom.ipa** with a SHA-256 checksum under **Releases**. Manual builds use a unique build tag. A version tag builds that specific commit. The job runs only in `darknessest/axiom-2d`. Releases inherit the repository’s visibility.
 4. Download **Axiom.ipa** directly from the release and import it into your LiveContainer setup. Compatibility depends on your iOS version and configuration. Launching in LiveContainer is not part of CI.
 
-The job uses one GitHub-hosted macOS runner and has a 12-minute timeout. macOS consumes the free Actions allowance faster than Linux. No scheduled builds, automatic retries or retained Actions artifact copies are configured. GitHub Releases uses the job's built-in token with Contents write access.
+The job uses one GitHub-hosted macOS runner and has a 12-minute timeout. No scheduled builds, automatic retries or retained Actions artifact copies are configured. GitHub Releases uses the job's built-in token with Contents write access.
 
 The workflow needs no signing secrets. An unsigned IPA cannot be installed directly through the standard iOS installer. For a signed local build, open `Axiom.xcodeproj` on a Mac, choose a development team under **Signing & Capabilities** and set a unique bundle identifier before running on your device.
 
@@ -28,13 +28,13 @@ In Outer Circuit, turn on Edge Loop. Tapping the opposite side should leave the 
 
 ## LiveContainer distribution
 
-The private release has a [stable Safari download](https://github.com/darknessest/axiom-2d/releases/latest/download/Axiom.ipa). Use the same signed-in browser for each download. A source manager fetching a URL on its own cannot use the browser’s private GitHub session.
+In LiveContainer, open **Sources → +** and paste `https://github.com/darknessest/axiom-2d/releases/latest/download/apps.json`. If Sources is unavailable, use the [direct IPA download](https://github.com/darknessest/axiom-2d/releases/latest/download/Axiom.ipa).
 
-Each private release from v0.8.0 includes `apps.json` and `icon.png`. The [latest GitHub manifest](https://github.com/darknessest/axiom-2d/releases/latest/download/apps.json) points at the matching tagged IPA and icon. A private GitHub manifest requires authentication, so use Safari for the private download. Never embed a GitHub access token in a feed URL.
+Each release from v0.8.0 includes `apps.json` and `icon.png`. The [latest GitHub manifest](https://github.com/darknessest/axiom-2d/releases/latest/download/apps.json) points at the matching tagged IPA and icon. A private GitHub manifest requires authentication, so use Safari for the private download. Never embed a GitHub access token in a feed URL.
 
 For an existing release missing its feed, run **Actions → Add LiveContainer feed to an existing release** on main with the release tag. The manual Linux job checks the existing IPA, fills in missing files, and verifies both downloads. It never replaces existing assets or compiles the game.
 
-The optional second repository is `darknessest/axiom-ipa`. Only the IPA, checksum, icon and AltStore-compatible manifest are published there. An anonymous LiveContainer source requires public access to these files. The game repository stays private. When the separate feed is published publicly, add `https://github.com/darknessest/axiom-ipa/releases/latest/download/apps.json` in LiveContainer’s Sources manager. Each manifest pins its download URL to one release tag.
+The optional second repository is `darknessest/axiom-ipa`. Only the IPA, checksum, icon and AltStore-compatible manifest are published there. An anonymous LiveContainer source requires public access to these files. This mirror is optional while the game repository is public. It can keep downloads available if the game repository goes private. When the separate feed is published publicly, add `https://github.com/darknessest/axiom-ipa/releases/latest/download/apps.json` in LiveContainer’s Sources manager. Each manifest pins its download URL to one release tag.
 
 To populate a new mirror from an existing release without rebuilding, sign into GitHub CLI with access to both repositories and run the following from the source checkout. Confirm the mirror visibility before publishing.
 
@@ -49,4 +49,4 @@ python3 Tools/distribute.py "$stage/Axiom.ipa" "$stage/Axiom.ipa.sha256" "$tag" 
 
 Omit `--publish` to prepare files offline. This command checks the archive, checksum, bundle identity, device target and version before publishing. Existing release tags are never overwritten.
 
-For future automatic mirroring, the private game's built-in Actions token only covers its own repository. A fine-grained GitHub token restricted to **axiom-ipa → Contents → Read and write** can be stored in the source repository under **Settings → Secrets and variables → Actions → AXIOM_IPA_TOKEN**. Leave it unset for private releases only. When configured, the existing release job mirrors the assets after the private upload. This adds no scheduled work or additional macOS builds. If the mirror fails, retry the transfer with the commands above using the actual release tag.
+For future automatic mirroring, the game repository's built-in Actions token only covers its own repository. A fine-grained GitHub token restricted to **axiom-ipa → Contents → Read and write** can be stored in the source repository under **Settings → Secrets and variables → Actions → AXIOM_IPA_TOKEN**. Leave it unset to publish only in the game repository. When configured, the existing release job mirrors the assets after the main upload. This adds no scheduled work or additional macOS builds. If the mirror fails, retry the transfer with the commands above using the actual release tag.
