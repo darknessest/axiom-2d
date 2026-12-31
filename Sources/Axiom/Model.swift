@@ -92,7 +92,7 @@ let chapters = ["Reciprocity","Free Fall","Linked Matter","Tidal Fields","Discon
 let vectors = [Cell(-1,0), Cell(0,-1), Cell(0,1), Cell(1,0)]
 
 // A fall carries an animation state, never a playable position. The
-// solver and automatic walking only use successful, grounded transitions.
+// solver and move previews only use successful, grounded transitions.
 enum Step {
     case blocked
     case moved(Run)
@@ -141,40 +141,6 @@ func advance(_ index:Int, _ state:Run, _ d:Cell) -> Run {
     stepResult(index,state,d).destination ?? state
 }
 
-// Walk only through unoccupied tiles. A tap never pushes a distant block by surprise.
-func route(_ index:Int, _ state:Run, _ target:Cell) -> [Cell] {
-    // A direct tap on a neighboring cube commits to its push, including
-    // a dangerous recoil. Never infer a push from a distant floor tap.
-    if index<4, state.cubes.contains(target), vectors.contains(target-state.bot) {
-        return [target-state.bot]
-    }
-    var queue:[(Run,[Cell])] = [(state,[])]
-    var seen:Set<Cell> = [state.bot]
-    var cursor = 0
-    while cursor < queue.count {
-        let (current,path) = queue[cursor]
-        cursor += 1
-        for d in vectors {
-            let next = advance(index,current,d)
-            if next.bot == current.bot { continue }
-            if path.isEmpty && (next.bot == target || (state.cubes.contains(target) && state.bot+d == target && next.cubes != state.cubes)) {
-                return [d]
-            }
-            if next.cubes != current.cubes || seen.contains(next.bot) { continue }
-            // Floor taps can take us to the lip, but a descent needs its
-            // own gesture once the player can see the trajectory.
-            if tier(index,current.bot) != tier(index,next.bot) {
-                if next.bot == target { return path }
-                continue
-            }
-            if next.bot == target { return path+[d] }
-            seen.insert(next.bot)
-            queue.append((next,path+[d]))
-        }
-    }
-    return []
-}
-
 struct Obstruction {
     let point:Cell
     let reason:String
@@ -183,11 +149,10 @@ struct Obstruction {
 
 // Follow the same destination rules as the step, then identify which body
 // couldn't move. A free tile behind the cube is not enough for a recoil.
-func obstruction(_ index:Int,_ state:Run,_ direction:Cell?,_ tap:Cell?) -> Obstruction {
+func obstruction(_ index:Int,_ state:Run,_ d:Cell) -> Obstruction {
     let room=rooms[index]
     let start=state.bot
-    let d=direction ?? Cell(0,0)
-    let p=direction == nil ? (tap ?? start):stepTarget(index,state,d)
+    let p=stepTarget(index,state,d)
     let symbol=room.tile(p)
     if deckLocked(index,state) && (launchEdge(index,start,d) || tier(index,p)>tier(index,start)) {
         return Obstruction(start,"Collect the gold on this deck to lower the amber rail.")
@@ -200,7 +165,6 @@ func obstruction(_ index:Int,_ state:Run,_ direction:Cell?,_ tap:Cell?) -> Obstr
     if symbol=="X" { return Obstruction(p,"The red cross marks a live hazard.") }
     if symbol==" " { return Obstruction(p,"Open edge. A step here would drop you.") }
     if state.cubes.contains(p) {
-        if direction == nil { return Obstruction(p,"Stand next to the cube to push it.") }
         if (8..<12).contains(index) && state.active {
             for cube in state.cubes where !room.open(cube+d) {
                 return Obstruction(cube,"A linked cube is blocked. Unlink to move one.")
@@ -224,7 +188,7 @@ func obstruction(_ index:Int,_ state:Run,_ direction:Cell?,_ tap:Cell?) -> Obstr
     if (12..<16).contains(index) && state.active {
         return Obstruction(p,"Swipe one step at a time while the cubes drift.")
     }
-    return Obstruction(p,"No walking route. Try "+room.law+".")
+    return Obstruction(p,"Blocked. Try "+room.law+".")
 }
 
 // Older saves know the unlock frontier but have no last-room selection.

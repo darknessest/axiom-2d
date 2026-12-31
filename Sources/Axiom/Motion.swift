@@ -49,6 +49,14 @@ struct Motion {
     }
 }
 
+// Taps, short drags and horizontal camera gestures never commit a move.
+func swipeStep(_ index:Int,_ state:Run,_ dx:Double,_ dy:Double) -> Cell? {
+    if isCliff(index) { return cliffSwipe(index,state,dx,dy) }
+    guard abs(dy)>=13 && abs(dx)<=abs(dy)*2.8 else { return nil }
+    if dy<0 { return dx<0 ? Cell(-1,0):Cell(0,-1) }
+    return dx<0 ? Cell(0,1):Cell(1,0)
+}
+
 struct Orbit {
     var turns = 0
     var from = 0.0
@@ -234,7 +242,7 @@ extension Motion {
     }
 }
 
-// A pickup can outlive its step, including during a tap-to-walk route.
+// A pickup can outlive its step, including during queued swipes.
 struct CrystalTransfer {
     let source:Cell
     let slot:Int

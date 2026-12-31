@@ -3,7 +3,6 @@ import SwiftUI
 
 struct FlightDeck {
     var points:[Cell] = []
-    var floor:[Cell] = []
     var pads:[Cell] = []
     var fields:[(Cell,Cell)] = []
     var lips:[(Cell,Cell)] = []
@@ -18,11 +17,8 @@ struct FlightDeck {
                 if room.tile(p) == " " { continue }
                 points.append(p)
                 for d in vectors where room.field(p,d) { fields.append((p,d)) }
-                if room.open(p) {
-                    floor.append(p)
-                    if isCliff(index) {
-                        for d in vectors where launchEdge(index,p,d) { lips.append((p,d)) }
-                    }
+                if isCliff(index) && room.open(p) {
+                    for d in vectors where launchEdge(index,p,d) { lips.append((p,d)) }
                 }
                 if room.tile(p) == "E" { exit = p }
                 if "TN*".contains(room.tile(p)) { pads.append(p) }
@@ -93,37 +89,6 @@ struct Camera {
     func center(_ p:Cell) -> CGPoint {
         let x=CGFloat(p.x), y=CGFloat(p.y)
         return CGPoint(x:cx+unit*(a*x+b*y),y:cy+unit*(tilt*(-b*x+a*y)+CGFloat(tier(index,p))*Self.deckHeight))
-    }
-    func pick(_ pt:CGPoint, _ run:Run) -> Cell {
-        // The landing instrument is drawn on top, even when the facade
-        // of a nearer wall projects into its tappable area.
-        if isCliff(index) && !deckLocked(index,run) {
-            for d in vectors {
-                guard let target=dropTarget(index,run.bot,d,run.active) else { continue }
-                let v=center(target)
-                if abs(pt.x-v.x)+abs(pt.y-v.y)/tilt < unit*0.94 { return target }
-            }
-        }
-        // The top of a raised wall projects above its footprint.
-        // Match taps on the raised face before projecting onto the floor.
-        for p in depth.reversed() where rooms[index].wall(p) && !run.rubble.contains(p) {
-            let v=center(p)
-            if abs(pt.x-v.x)+abs(pt.y-v.y+0.72*unit)/tilt < unit*0.81 { return p }
-        }
-        if isCliff(index) {
-            for p in depth.reversed() {
-                let v=center(p)
-                if abs(pt.x-v.x)+abs(pt.y-v.y)/tilt < unit*1.04 { return p }
-            }
-            // A tap in the vertical gap has no floor coordinate.
-            return run.bot
-        }
-        for p in run.cubes {
-            let pos = center(p)
-            if abs(pt.x-pos.x) < unit*0.65 && pt.y < pos.y && pt.y > pos.y-unit*1.13 { return p }
-        }
-        let x=(pt.x-cx)/unit, y=(pt.y-cy)/(unit*tilt)
-        return Cell(Int(((a*x-b*y)/2).rounded()),Int(((b*x+a*y)/2).rounded()))
     }
     func corners(_ scale:CGFloat) -> [CGPoint] {
         let x=(a+b)*scale*0.5, y=(a-b)*scale*0.5

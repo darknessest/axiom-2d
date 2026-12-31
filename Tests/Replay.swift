@@ -11,15 +11,12 @@
         let west = Cell(-1,0), east = Cell(1,0), north = Cell(0,-1)
         let south=Cell(0,1)
         guard case .blocked=stepResult(0,first,west) else { fatalError("walked through steel") }
-        precondition(route(0,first,Cell(2,3)) == [east])
         let fired=advance(0,first,east)
         precondition(fired.bot==first.bot && fired.cubes.contains(Cell(5,3)))
         precondition(fired.rubble==[Cell(3,3)] && first.rubble.isEmpty)
-        precondition(route(0,fired,Cell(3,3)) == [east,east])
         var exposed=advance(0,advance(0,fired,east),east)
         guard case let .fell(scene,back)=stepResult(0,exposed,north) else { fatalError("missing recoil fall") }
         precondition(back==south && scene.cubes.contains(Cell(3,1)))
-        precondition(route(0,exposed,Cell(3,2)) == [north])
         exposed.active=true
         precondition(advance(0,exposed,north).bot==Cell(3,2))
         guard case let .lost(flying)=stepResult(1,Run(rooms[1]),east) else { fatalError("missed ejection") }
@@ -121,8 +118,6 @@
         precondition(!deckLocked(4,shaft))
         let landingPad=Cell(4,4)
         precondition(landing(4,shaft,south) == .drop(landingPad))
-        precondition(route(4,shaft,landingPad)==[south])
-        precondition(route(4,shaft,Cell(3,4))==[west])
         shaft.active=false
         precondition(cliffSwipe(4,shaft,0,60)==nil)
         guard case .fell=stepResult(4,shaft,south) else { fatalError("short stride reached the far deck") }
@@ -138,7 +133,6 @@
                             state.active=active
                             if let pad=dropTarget(i,state.bot,d,active) {
                                 precondition(tier(i,pad)==tier(i,state.bot)+1)
-                                precondition(route(i,state,pad)==[d])
                                 precondition(cliffSwipe(i,state,0,60)==d)
                                 let dx=Double(d.x-d.y)*48
                                 precondition(cliffSwipe(i,state,dx,32)==d)
@@ -193,6 +187,8 @@
         for i in rooms.indices {
             let r = rooms[i]
             var state = Run(r)
+            precondition(swipeStep(i,state,0,0)==nil && swipeStep(i,state,7,-6)==nil)
+            precondition(swipeStep(i,state,90,5)==nil)
             var routeStates=[state]
             for key in answers[i] {
                 precondition(!state.won(r))
@@ -202,13 +198,15 @@
                     precondition(trial.open(r,trial.bot) && trial.cubes.allSatisfy { trial.open(r,$0) })
                     if case .blocked=stepResult(i,state,direction) {
                         precondition(trial==state)
-                        precondition(!obstruction(i,state,direction,nil).reason.isEmpty)
+                        precondition(!obstruction(i,state,direction).reason.isEmpty)
                     }
                 }
                 if key == "!" { state.active.toggle(); state.drifting=[] }
                 else {
                     let d = vectors[Array("LUDR").firstIndex(of:key)!]
-                    let next = advance(i,state,d)
+                    let dx=Double(d.x-d.y)*48, dy=Double(d.x+d.y)*30
+                    guard let swipe=swipeStep(i,state,dx,dy), swipe==d else { fatalError(r.title) }
+                    let next = advance(i,state,swipe)
                     precondition(next != state)
                     precondition(!next.cubes.contains(next.bot))
                     precondition(Set(next.cubes).count == next.cubes.count)

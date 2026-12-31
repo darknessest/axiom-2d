@@ -1,14 +1,14 @@
 # Axiom • field notes
 
-In First Impulse, tap the cube beside the robot. The ribbed steel wall at its back absorbs the recoil. The cube blasts through cracked concrete, crosses a gap and snaps onto a gold magnet. Walk onto the rubble. Try pushing the second cube without changing the law. This time there is nothing behind the robot to catch it.
+In First Impulse, swipe down and right toward the cube beside the robot. The ribbed steel wall at its back absorbs the recoil. The cube blasts through cracked concrete, crosses a gap and snaps onto a gold magnet. Walk onto the rubble. Try pushing the second cube without changing the law. This time there is nothing behind the robot to catch it.
 
 Axiom uses a turn-based grid with finite launch energy, momentum transfer and acceleration. Each room has one power. Open Field notes in the menu to learn about it. Tap the lightning button to apply the effect. Tap it again to restore ordinary physics. Drag the button left or right to dock it on your preferred side. The game remembers that choice. The power can affect the robot, a class of objects, or the entire room.
 
 ## How to play
 
-Tap a tile to walk along a clear route. Tap an adjacent cube to push. Drag horizontally to rotate the room outside Free Fall. Swipe diagonally to take one step. The direction follows the slopes of the floor even after a turn. Restart restores the starting angle used in hints. Use diagonal swipes near edges or when a tide is running. Mint dots show possible robot landing positions. A long tap route stops if the chamber is solved. Open the upper-left menu for undo, restart and the native sound and haptic controls. Undo works one step at a time, including each step of a tap route and each power change.
+Swipe diagonally to walk or push. Each swipe commits one move. Drag horizontally to rotate the room outside Free Fall. The background stays fixed. The direction follows the slopes of the floor even after a turn. Restart restores the starting angle used in hints. Use diagonal swipes near edges or when a tide is running. Mint dots show possible robot landing positions. Open the upper-left menu for undo, restart and the native sound and haptic controls. Undo works one step at a time, including power changes.
 
-Blue curtains between steel emitters hold the robot and flying cargo on the deck. They also absorb recoil. Unguarded edges allow a fall. The robot's red edge lights follow the selected power. Mint dots mark safe destinations, including a safe skip over a gap or a crossing through an active seam. Empty space ignores taps. Swipe to commit to a step. An adjacent cube tap commits to a push, including its recoil. Missing a landing restarts the chamber and clears its undo history.
+Blue curtains between steel emitters hold the robot and flying cargo on the deck. They also absorb recoil. Unguarded edges allow a fall. The robot's red edge lights follow the selected power. Mint dots mark safe destinations, including a safe skip over a gap or a crossing through an active seam. Swiping toward an adjacent cube commits to a push, including its recoil. Missing a landing restarts the chamber and clears its undo history.
 
 ### Reciprocity
 
@@ -18,9 +18,9 @@ Blue curtains between steel emitters hold the robot and flying cargo on the deck
 
 ### Free Fall
 
-Collect every crystal on your current deck to lower its amber rails. Walk to a lit edge and follow the dotted path. A mint ring marks a safe landing. Tap the ring or swipe straight down to descend. Diagonal swipes select individual edges. An amber bolt on the path means the other reach would land safely. Tap the amber bolt or the power button to change reach. A normal fall travels two tiles horizontally and Air stride travels three.
+Collect every crystal on your current deck to lower its amber rails. Walk to a lit edge and follow the dotted path. A mint ring marks a safe landing. Swipe straight down to descend. Diagonal swipes select individual edges. An amber bolt on the path means the other reach would land safely. Tap the amber bolt or the power button to change reach. A normal fall travels two tiles horizontally and Air stride travels three.
 
-A floor tap can take you to the lip. The drop itself takes a separate gesture. The camera stays fixed in rooms 05–08. Every drop goes down the screen, and a horizontal drag leaves the view alone. A miss at an exposed edge still restarts the chamber.
+Walk to the lip, then swipe again to drop. The camera stays fixed in rooms 05–08. Every drop goes down the screen, and a horizontal drag leaves the view alone. A miss at an exposed edge still restarts the chamber.
 
 ### Other rooms
 

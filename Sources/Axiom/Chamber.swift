@@ -12,7 +12,6 @@ struct Chamber<Labels:View>:View {
     let victory:Double
     let flash:Double
     let blocked:Cell?
-    let action:(Cell)->Void
     let changeReach:()->Void
     let turn:(Int,Double)->Void
     let step:(Cell)->Void
@@ -347,32 +346,24 @@ struct Chamber<Labels:View>:View {
                     .onEnded { v in
                         let x=v.translation.width
                         let y=v.translation.height
-                        if isCliff(index) && (abs(x)>9 || abs(y)>=12) {
-                            if let d=cliffSwipe(index,run,Double(x),Double(y)) { step(d) }
-                            return
-                        }
-                        if abs(y)>=13 && abs(x)<=abs(y)*2.8 {
-                            if y<0 { step(x<0 ? Cell(-1,0):Cell(0,-1)) }
-                            else { step(x<0 ? Cell(0,1):Cell(1,0)) }
-                        } else if abs(x)>9 {
+                        if let d=swipeStep(index,run,Double(x),Double(y)) {
+                            step(d)
+                        } else if !isCliff(index) && abs(x)>9 && abs(x)>abs(y)*2.8 {
                             let n=abs(x)>30 ? (x>0 ? 1:-1) : 0
                             turn(n,Double(x)*0.009)
-                        } else if abs(v.translation.height)<12 {
+                        } else if isCliff(index) && abs(x)<=9 && abs(y)<12 && !deckLocked(index,run) && time>=motion.end {
+                            // The amber bolt changes reach. It never initiates a drop.
                             let camera=Camera(geo.size,index,angle)
-                            if isCliff(index) && !deckLocked(index,run) && time>=motion.end {
-                                for (lip,d) in decks[index].lips where lip==run.bot {
-                                    guard dropTarget(index,lip,d,run.active)==nil,
-                                          let to=dropTarget(index,lip,d,!run.active) else { continue }
-                                    let bolt=camera.fallPoint(lip,to,0.68)
-                                    let radius=max(22,camera.unit*0.4)
-                                    if abs(v.location.x-bolt.x)<radius && abs(v.location.y-bolt.y)<radius {
-                                        changeReach()
-                                        return
-                                    }
+                            for (lip,d) in decks[index].lips where lip==run.bot {
+                                guard dropTarget(index,lip,d,run.active)==nil,
+                                      let to=dropTarget(index,lip,d,!run.active) else { continue }
+                                let bolt=camera.fallPoint(lip,to,0.68)
+                                let radius=max(22,camera.unit*0.4)
+                                if abs(v.location.x-bolt.x)<radius && abs(v.location.y-bolt.y)<radius {
+                                    changeReach()
+                                    return
                                 }
                             }
-                            let p=camera.pick(v.location,run)
-                            if p.inside || isCliff(index) { action(p) }
                         }
                     })
         }

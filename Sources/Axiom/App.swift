@@ -80,71 +80,48 @@ struct Console:View {
         orbit = Orbit()
         arrive()
     }
-    func perform(_ steps:[Cell],target:Cell?=nil) {
-        guard !done && !committed && motion.end-now()<0.66 else { return }
+    // One directional swipe commits one move, even across a seam.
+    func move(_ d:Cell) {
+        let timestamp=now()
+        guard !done && !committed && motion.end-timestamp<0.66 else { return }
         blocked=nil
-        var state=run
-        var route=[state]
-        var prior=history
-        for d in steps {
-            let result=stepResult(index,state,d)
-            if case let .fell(scene,direction) = result {
-                let timestamp=now()
-                enqueue(Motion(states:[state,scene],start:timestamp,duration:1.04,miss:direction))
-                history=[]
-                run=Run(room)
-                message=scene.cubes != state.cubes ? "Recoil sent you over the edge. Restarting." : "Missed the ledge. Restarting."
-                lastBlock=timestamp
-                return
-            }
-            if case let .lost(scene) = result {
-                let timestamp=now()
-                let flight=Shot(state,scene,d,lost:true)
-                enqueue(Motion(states:[state,scene],start:timestamp,duration:flight.duration,flight:flight))
-                history=[]
-                run=Run(room)
-                message="No magnet caught the cube. Restarting."
-                lastBlock=timestamp
-                return
-            }
-            guard let next=result.destination else { break }
-            prior.append(state)
-            state=next
-            route.append(next)
-            if next.won(room) { break }
-        }
-        if route.count<2 {
-            let adjacent = target.map { $0-run.bot }
-            let direction = steps.first ?? adjacent.flatMap { vectors.contains($0) ? $0:nil }
-            let problem = obstruction(index,run,direction,target)
-            let field = direction.flatMap { d -> Cell? in
-                if room.field(run.bot,d) { return run.bot+d }
-                let cube=run.bot+d
-                return run.cubes.contains(cube) && room.field(cube,d) ? cube+d:nil
-            }
+        let state=run
+        switch stepResult(index,state,d) {
+        case .fell(let scene,let direction):
+            enqueue(Motion(states:[state,scene],start:timestamp,duration:1.04,miss:direction))
+            history=[]
+            run=Run(room)
+            message=scene.cubes != state.cubes ? "Recoil sent you over the edge. Restarting." : "Missed the ledge. Restarting."
+            lastBlock=timestamp
+        case .lost(let scene):
+            let flight=Shot(state,scene,d,lost:true)
+            enqueue(Motion(states:[state,scene],start:timestamp,duration:flight.duration,flight:flight))
+            history=[]
+            run=Run(room)
+            message="No magnet caught the cube. Restarting."
+            lastBlock=timestamp
+        case .blocked:
+            let problem=obstruction(index,state,d)
+            let cube=state.bot+d
+            var field:Cell?
+            if room.field(state.bot,d) { field=cube }
+            else if state.cubes.contains(cube) && room.field(cube,d) { field=cube+d }
             playCue(field == nil ? .clamp:.shield,0,field == nil ? 0.38:0.95)
             blocked=field ?? problem.point
             message=problem.reason
-            lastBlock=now()
-            return
+            lastBlock=timestamp
+        case .moved(let next):
+            history.append(state)
+            run=next
+            let heavy=state.cubes != next.cubes
+            let launched=index<4 && state.bot==next.bot && heavy && room.tile(state.bot-d)=="#"
+            let drop=isCliff(index) && tier(index,state.bot) != tier(index,next.bot)
+            let flight=launched ? Shot(state,next,d):nil
+            let duration=flight?.duration ?? (drop ? 0.63 : heavy ? 0.48:0.34)
+            enqueue(Motion(states:[state,next],start:timestamp,duration:duration,flight:flight))
+            message=""
+            if next.won(room) { solved=max(solved,index+1) }
         }
-        history=prior
-        run=state
-        let launched=index<4 && route[0].bot==state.bot && route[0].cubes != state.cubes && room.tile(route[0].bot-steps[0])=="#"
-        let drop=isCliff(index) && tier(index,route[0].bot) != tier(index,state.bot)
-        let heavy=route[0].cubes != state.cubes
-        let flight=launched ? Shot(route[0],state,steps[0]):nil
-        let duration=flight?.duration ?? (drop ? 0.63 : heavy ? 0.48 : (route.count>2 ? 0.265:0.34))
-        enqueue(Motion(states:route,start:now(),duration:duration,flight:flight))
-        message=""
-        if state.won(room) { solved=max(solved,index+1) }
-    }
-    func move(_ d:Cell) { perform([d]) }
-    func travel(_ p:Cell) {
-        if done || p==run.bot { return }
-        // A tap must hit a tile. Only a deliberate swipe can miss an open cliff.
-        guard room.tile(p) != " " else { return }
-        perform(route(index,run,p),target:p)
     }
     func toggle() {
         guard !done && !committed && motion.end-now()<0.66 else { return }
@@ -233,7 +210,7 @@ struct Console:View {
             Observatory(time:time,index:index,surge:sin(extraction.discharge*Double.pi))
             Chamber(index:index,run:run,motion:current,signals:signals,angle:orbit.angle(time),time:time,entry:entry,
                     victory:victory,flash:message.isEmpty || blocked == nil ? 0:1-clamp01((time-lastBlock)/0.78),
-                    blocked:blocked,action:travel,changeReach:toggle,turn:turn,step:{ move(isCliff(index) ? $0:orbit.direction($0)) }) {
+                    blocked:blocked,changeReach:toggle,turn:turn,step:{ move(isCliff(index) ? $0:orbit.direction($0)) }) {
                 ifTitle(time,size)
             }.allowsHitTesting(!opening && !done)
             roundKey("Chambers",{show(1)}).opacity(1-cover)
