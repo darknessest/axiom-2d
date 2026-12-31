@@ -39,13 +39,13 @@ extension Console {
                 Text("Each gold crystal fills one diamond on the exit. Collect them all, then enter when it glows mint.")
             }
             if isCliff(index) {
-                Text("The view stays fixed. Tap a neighbor or swipe diagonally to walk. Swipe down to drop onto the mint ring. An amber bolt means change reach.")
+                Text("The view stays fixed. Swipe diagonally off a lip to fall. Swipe straight down when there is just one landing.")
             } else {
-                Text("Tap a neighboring tile or cube. Swipe diagonally to move, leap or cross a seam. Drag sideways to rotate.")
+                Text("Swipe diagonally to move. Tap for an ordinary step to a neighbor. Drag sideways to rotate.")
             }
-            Text("Tap the bolt for power. Drag it to swap sides.")
-            Text("Blue fields hold. Open edges drop away.")
-            if index<4 { Text("Steel braces a launch. Cracked concrete breaks.") }
+            Text("Tap the bolt to change the law. Drag it to swap sides.")
+            if index<8 { Text("Blue fields hold. Open edges drop away.") }
+            if !room.pads.isEmpty { Text("Launched cubes break cracked panels. Gold sockets catch them.") }
             if !message.isEmpty { Text(message).foregroundColor(ink(0xff9081)) }
             if reveal {
                 Text(room.hint).font(.title3).foregroundColor(warm)

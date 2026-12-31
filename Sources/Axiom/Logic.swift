@@ -1,96 +1,90 @@
-let logicRooms: [Room] = [
-    Room(title: "Close Enough", scope: "Object", law: "Wide field",
-         tip: "Cubes reach adjacent pads. Switch on to reach diagonally too. Avoid red pads.",
-         hint: "Two corners share one shadow.",
-         map: ["       ",
-               "  P#.. ",
-               "  T# . ",
-               " .. .. ",
-               " EBT.. ",
-               " ..... ",
-               "       "]),
-    Room(title: "Dead Zone", scope: "Object", law: "Wide field",
-         tip: "Cubes reach adjacent pads. Switch on to reach diagonally too. Avoid red pads.",
-         hint: "Keep the red light beyond your reach.",
-         map: ["       ",
-               " .#T . ",
-               " T.# P ",
-               "  EB.. ",
-               "  .#.  ",
-               " ..N.. ",
-               "       "]),
-    Room(title: "Three Corners", scope: "Object", law: "Wide field",
-         tip: "Cubes reach adjacent pads. Switch on to reach diagonally too. Avoid red pads.",
-         hint: "All three can hear the same corner.",
-         map: ["       ",
-               " E.T.  ",
-               " ..TP# ",
-               " T.B.. ",
-               " .. N# ",
-               "  ## . ",
-               "       "]),
-    Room(title: "Interference", scope: "Object", law: "Wide field",
-         tip: "Cubes reach adjacent pads. Switch on to reach diagonally too. Avoid red pads.",
-         hint: "One on gold. One beyond the chorus.",
-         map: ["       ",
-               "  ...  ",
-               " TTT # ",
-               " .NB.. ",
-               " N.EB# ",
-               "  .PT. ",
-               "       "]),
-    Room(title: "Opposite Day", scope: "World", law: "Negation",
-         tip: "Normally fill gold pads. Flip the rule to fill red pads and leave gold empty.",
-         hint: "One weight cannot answer two gold lights.",
-         map: ["       ",
-               " P.. T ",
-               " .TBN. ",
-               "  .##. ",
-               " .E.   ",
-               " .# .  ",
-               "       "]),
-    Room(title: "Truth Table", scope: "World", law: "Negation",
-         tip: "Normally fill gold pads. Flip the rule to fill red pads and leave gold empty.",
-         hint: "Start where the gold touches the weight.",
-         map: ["       ",
-               "  ...T ",
-               " TB..N ",
-               " .TP # ",
-               " ..E.. ",
-               " ....  ",
-               "       "]),
-    Room(title: "Double Negative", scope: "World", law: "Negation",
-         tip: "Normally fill gold pads. Flip the rule to fill red pads and leave gold empty.",
-         hint: "The center moves first. The far one waits.",
-         map: ["       ",
-               "  NBE. ",
-               " ...T  ",
-               " #TB## ",
-               " .P.N. ",
-               " . T.. ",
-               "       "]),
-    Room(title: "Contradiction", scope: "World", law: "Negation",
-         tip: "Normally fill gold pads. Flip the rule to fill red pads and leave gold empty.",
-         hint: "The last red light lies beyond the exit.",
-         map: ["       ",
-               " T..NN ",
-               "  PE.# ",
-               " ..B.. ",
-               " TB... ",
-               " .T... ",
-               "       "]),
+// MARK: Afterimage and Orbit
+// Each law changes the destination of a single directional input.
+// No objects or switches need to be transported in these chambers.
+private func afterimage(_ title:String, _ hint:String, map tiles:[String]) -> Room {
+    Room(title:title,  law:"Afterimage",
+         tip:"The world remembers your last direction. Switch on to add it to your next step. A turn carries you diagonally. Switching preserves the memory.",
+         hint:hint, map:tiles)
+}
+
+private func orbitRoom(_ title:String, _ hint:String, map tiles:[String]) -> Room {
+    Room(title:title,  law:"Orbit",
+         tip:"With Orbit on, aim one tile away. The landing turns a quarter circle clockwise around the spindle. You can aim into empty space.",
+         hint:hint, map:tiles)
+}
+
+let lateWorldRooms:[Room] = [
+    afterimage("Second Wind", "A gap costs two steps in the same direction.", map:[
+        "P.. ...",
+        ". . . .",
+        "... ...",
+        "       ",
+        "..   E.",
+        "..   ..",
+        "  ...  "]),
+    afterimage("Oblique", "Return to the starting tile from a different side. The floor remembers.", map:[
+        "..   E.",
+        "..   ..",
+        "  ...  ",
+        "  ...  ",
+        "  ...  ",
+        ".P   ..",
+        "..   .."]),
+    afterimage("Interference", "To keep travelling diagonally, alternate two directions.", map:[
+        "  .    ",
+        " E.. ..",
+        "  .  ..",
+        "    .  ",
+        "P. ... ",
+        "..  .  ",
+        "       "]),
+    afterimage("Return Signal", "The way home starts with the step that takes you away from the crystal.", map:[
+        "   PE  ",
+        "   ..  ",
+        " ..    ",
+        " ..  ..",
+        "     .+",
+        "  ...  ",
+        "  ...  "]),
+    orbitRoom("Quarter Turn", "The same direction twice can take you around two sides of the spindle.", map:[
+        "   ..  ",
+        "   .. E",
+        " ..  ..",
+        ".. O.. ",
+        "   ... ",
+        " ..   .",
+        " .P  .."]),
+    orbitRoom("Vacuum", "The square you aim at can be missing. Only its rotated image matters.", map:[
+        "     ..",
+        "  .. .E",
+        "  ..   ",
+        ".. O.. ",
+        "..  .P ",
+        "  ..   ",
+        "  .. .."]),
+    orbitRoom("Apogee", "Every corner has a twin one turn earlier. Find the exit’s twin.", map:[
+        "       ",
+        " .. ...",
+        " ..  . ",
+        "   O.  ",
+        "+  P.  ",
+        "..   ..",
+        "..   .E"]),
+    orbitRoom("Still Point", "Work backwards from the exit. A quarter turn in reverse reveals the final approach.", map:[
+        ".. .. +",
+        "..    .",
+        "  .P  .",
+        "  EO   ",
+        ".   ...",
+        "..  .  ",
+        "..    ."])
 ]
 
-extension Run {
-    func reaches(_ p:Cell, _ room:Room) -> Bool {
-        if room.law != "Wide field" { return cubes.contains(p) }
-        return cubes.contains { b in
-            let dx = abs(b.x-p.x), dy = abs(b.y-p.y)
-            return active ? max(dx,dy) <= 1 : dx+dy <= 1
-        }
-    }
-    func wantsSignal(_ p:Cell, _ room:Room) -> Bool {
-        let positive = room.tile(p) != "N"
-        return room.law == "Negation" && active ? !positive : positive
-    }
+func lateTarget(_ index:Int,_ state:Run,_ d:Cell) -> Cell {
+    let aim=state.bot+d
+    guard state.active else { return aim }
+    if index<32 { return aim+state.lastStep }
+    // Rotate around (3,3) on the seven-by-seven lattice. In screen
+    // coordinates the positive y axis points down, so east turns south.
+    return Cell(6-aim.y,aim.x)
 }

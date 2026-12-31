@@ -1,50 +1,50 @@
 // Adjacent floor is a step. An empty edge commits the robot to the next
-// lower deck. The selected power changes only horizontal reach.
+// lower deck. Lower gravity gives the same horizontal speed more time to act.
 func cliff(_ title:String,_ hint:String,_ map:[String]) -> Room {
-    Room(title:title,scope:"Player",law:"Air stride",
-         tip:"Collect every crystal on this deck to lower its rails. Air Stride changes your reach from two tiles to three.",
+    Room(title:title,law:"Low gravity",
+         tip:"Fall two tiles in normal gravity. Lower gravity and the same speed carries you three. Crystals release the rails on their deck.",
          hint:hint,map:map)
 }
 
 let cliffRooms:[Room] = [
-    cliff("Open Shaft","Gold releases the rail. The longer stride crosses the shaft.",[
+    cliff("Open Shaft","Gold releases the rail. Fall slowly first. The last drop is shorter.",[
         "  ..#  ",
         "  P.+  ",
         "       ",
         "       ",
-        "  ...  ",
-        "  #.E  ",
-        "       "]),
-    cliff("Switchback","The first fall is shorter than it looks.",[
-        " .P#   ",
-        " ..    ",
+        "  ... .",
+        "  #.. .",
+        "      E"]),
+    cliff("Switchback","Take your time on the way down. The next gap is narrower.",[
+        " ...P. ",
+        " .  .. ",
         "       ",
-        " .+  .#",
-        " ..  .E",
+        "      E",
+        " .   ..",
+        " . . . ",
+        " ...   "]),
+    cliff("Blind Landing","One ledge is too close for a slow fall.",[
+        ".....  ",
+        ".   P. ",
+        "..   . ",
         "       ",
-        "       "]),
-    cliff("Blind Landing","Two lights above. Only one way down.",[
-        ".+..   ",
-        "P #+   ",
+        " ..  ..",
+        "  .  . ",
+        " ..  .E"]),
+    cliff("Terminal Speed","The middle shelf passes close beneath the first.",[
+        ".  ..+.",
+        "P  .  .",
         "       ",
-        "       ",
-        "..+. .E",
-        " .#. . ",
-        "       "]),
-    cliff("Terminal Speed","Long, short, long. The shaft remembers.",[
-        ".  .+  ",
-        "P  .   ",
-        "       ",
-        "  +.  .",
-        "  .#  +",
-        "     E.",
-        "       "])
+        "  ..   ",
+        " ..   .",
+        " .   ..",
+        " ..  E."])
 ]
 
 func isCliff(_ i:Int) -> Bool { (4...7).contains(i) }
 func tier(_ i:Int,_ p:Cell) -> Int {
     switch i {
-    case 4: return p.y<4 ? 0:1
+    case 4: return p.y<4 ? 0 : (p.x<5 ? 1:2)
     case 5: return p.y<3 ? 0 : (p.x<5 ? 1:2)
     case 6: return p.y<4 ? 0 : (p.x<5 ? 1:2)
     case 7: return p.y<3 ? (p.x<3 ? 0:1) : (p.x<5 ? 2:3)

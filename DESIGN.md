@@ -2,29 +2,23 @@
 
 In First Impulse, swipe down and right toward the cube beside the robot. The ribbed steel wall at its back absorbs the recoil. The cube blasts through cracked concrete, crosses a gap and snaps onto a gold magnet. Walk onto the rubble. Try pushing the second cube without changing the law. This time there is nothing behind the robot to catch it.
 
-Axiom uses a turn-based grid with finite launch energy, momentum transfer and acceleration. Each room has one power. Open Field notes in the menu to learn about it. Tap the lightning button to apply the effect. Tap it again to restore ordinary physics. Drag the button left or right to dock it on your preferred side. The game remembers that choice. The power can affect the robot, a class of objects, or the entire room.
+Each room has one law and two settings. Neither setting alone can reach the exit. The law’s name appears with the room title and fades away. Tap the bolt to change the law and watch the room respond. Drag the bolt to dock it on the other side. The menu’s Field notes explain the rule and offer an optional clue.
 
 ## How to play
 
-Tap an adjacent tile to walk one step, or tap a neighboring cube to push it. Each tap addresses one physical neighbor on your deck. Distant taps do nothing. Swipe diagonally to walk, push, leap or cross a seam. Drag horizontally to rotate the room outside Free Fall. The background stays fixed. The direction follows the slopes of the floor even after a turn. Restart restores the starting angle used in hints. Use diagonal swipes near edges or when a tide is running. Mint dots show possible robot landing positions. Open the upper-left menu for undo, restart and the native sound and haptic controls. Undo works one step at a time, including power changes.
+Swipe along either floor axis. A tap can move to a neighboring tile or push a neighboring cube. A distant tap does nothing. Use swipes for leaps, edge crossings and drops. Outside Free Fall, drag sideways to rotate the room. Movement follows the visible floor axes. Turning the camera never changes the law.
 
-Blue curtains between steel emitters hold the robot and flying cargo on the deck. They also absorb recoil. Unguarded edges allow a fall. The robot's red edge lights follow the selected power. Mint dots mark safe destinations, including a safe skip over a gap or a crossing through an active seam. Pushing a cube by tap or swipe commits to the recoil too. Missing a landing restarts the chamber and clears its undo history.
+A blue curtain absorbs impacts and recoil. An unguarded edge can drop you. Losing the robot or its cargo restarts the chamber and clears its history. Open the menu to undo an experiment, including a change of law. After the opening tutorials there are no safe landing dots.
 
 ### Reciprocity
 
 * With a ribbed steel wall directly behind the robot, a push launches a cube. Gold brackets show the stopping tile. Red warns of a loss. A shot starts with five tiles of range. Breaking a cracked panel or hitting a cube costs an extra tile. The first cube stops at contact and the next carries the remaining momentum. A shot can clear a single gap. Gold magnets stop the cube early, and friction can leave it on ordinary steel. A lost cube restarts the room.
 * Without steel or a field behind it, an ordinary push kicks the robot backward. Recoil can clear one gap onto a safe tile. A red ring on the cube warns of a fatal kick.
-* Follow Through replaces both moves with a one-tile push. The robot walks into the cube’s old spot. Undoing a successful shot also restores broken barriers.
+* One-way force replaces both moves with a one-tile push. The robot walks into the cube’s old spot. Undoing a successful shot also restores broken barriers.
 
 ### Free Fall
 
-Collect every crystal on your current deck to lower its amber rails. Walk to a lit edge and follow the dotted path. A mint ring marks a safe landing. Swipe straight down to descend. Diagonal swipes select individual edges. An amber bolt on the path means the other reach would land safely. Tap the amber bolt or the power button to change reach. A normal fall travels two tiles horizontally and Air stride travels three.
-
-Walk to the lip, then swipe again to drop. The camera stays fixed in rooms 05–08. Every drop goes down the screen, and a horizontal drag leaves the view alone. A miss at an exposed edge still restarts the chamber.
-
-### Other rooms
-
-Orange blocks belong on diamond pads. Loose crystals are picked up by landing on them. Raised blocks and red crosses stop ordinary walking. The violet beacon turns mint when the room is powered. Reach it to unlock the next room. The upper-left menu opens Field notes. Choose “Listen for a clue” for a short riddle. A cleared room is always available through Chambers.
+In Free Fall, lower gravity increases the time in the air. A step off a lip carries the robot two tiles in normal gravity or three with the bolt lit. The first shaft shows the trajectory and a bolt when the other gravity would work. Subsequent rooms only mark launch edges. Swipe diagonally to choose the edge or straight down for the sole available landing. The camera stays fixed. Collect all the crystals on a deck to release its rails.
 
 ## Sound and motion
 
@@ -40,7 +34,7 @@ A short push accelerates the crate under load and then lets it coast. A magnet c
 
 Cargo casts a short shadow shaped like its base. The footprint turns with the room while the light stays on the left. The brightness of each case panel changes continuously as it turns.
 
-Gold crystals feed the exit. A pulse from each pickup fills one diamond between the rails. When the diamonds are full and any floor pads are satisfied, the exit turns mint. In Free Fall, collecting every crystal on a deck also releases its amber safety rails. Air Stride works independently.
+Gold crystals feed the exit. A pulse from each pickup fills one diamond between the rails. When the diamonds are full and any floor pads are satisfied, the exit turns mint. In Free Fall, collecting every crystal on a deck also releases its amber safety rails. Gravity works independently.
 
 On the final footfall the exit locks around the robot. A scanner passes from the visor to the boots. A column of light carries the charge up the shaft as a ripple crosses the deck. The camera stays in place. The bottom arrow appears as the rails retract.
 
@@ -48,17 +42,17 @@ The app remembers the last chamber entered, including replays. A fresh launch st
 
 ## The nine experiments
 
-| Rooms | Scope | Experiment | What players discover |
-|---|---|---|---|
-| 01–04 • Reciprocity | Player | Follow Through | Brace to launch, recoil across a gap, or follow a cube to avoid a fall. |
-| 05–08 • Free Fall | Player | Air stride | Step over the edge to drop two tiles or glide three. Collect each crystal on your way down. Missing a landing resets the room and clears its undo history. |
-| 09–12 • Linked Matter | Object | Entanglement | A push moves the entire set of cubes. One obstructed cube can stop the whole set. |
-| 13–16 • Tidal Fields | World | Gravity tide | Cubes drift one tile, then two on consecutive steps. Pads, pushes, collisions and turning off the tide cancel momentum. |
-| 17–20 • Discontinuity | Player | Quantum step | Skip the intermediate tile. A long stride can cross danger but can also skip the crystal you need. |
-| 21–24 • Seams | World | Edge loop, Twisted loop | Opposite edges connect. Later, the seam reverses the coordinate along the edge too. Cubes travel through it. |
-| 25–28 • Reflection | World | Side mirror, Cross mirror | Each step can flip the perpendicular coordinate. Try the same two steps in the opposite order. |
-| 29–32 • Distance | Object | Wide field | A cube can power several gold pads. Expanding its reach to the corners can accidentally energize a red pad. |
-| 33–36 • Logic | World | Negation | Flip which color wants a cube and which must stay clear. Count the cubes before you commit. |
+| Chambers | Law | What to try |
+|---|---|---|
+| 01–04 · Reciprocity | One-way force | Switch off the reaction to stay on the deck. Restore it to throw yourself over a gap. |
+| 05–08 · Free Fall | Low gravity | Change the time in the air without changing horizontal speed. |
+| 09–12 · Inertia | Friction | Glide over a live strip. Find a steel brake before the cliff. |
+| 13–16 · Resonance | Shared location | Stand on one mark. Leave it from its twin, or switch off to leave from here. |
+| 17–20 · Lattice | Double spacing | A long step preserves the parity of both coordinates. Change the spacing to reach another part of the lattice. |
+| 21–24 · Seams | Joined boundaries | Swap the connected edges. The last two rooms reverse position along the crossing. |
+| 25–28 · Reflection | Mirrored displacement | Cross the mirror on each step along its axis. Try two directions in the opposite order. |
+| 29–32 · Afterimage | Directional memory | Repeat the previous direction to travel twice as far. Turn to move diagonally. Changing the law preserves memory. |
+| 33–36 · Orbit | Rotated destination | Aim one step away. That coordinate turns clockwise around the spindle before the floor is tested. |
 
 ## Other laws worth prototyping
 
@@ -77,4 +71,6 @@ These sketches are experiments for future rooms. Each uses a single switch and s
 
 ## Verification
 
-Run the five Python programs in Tests individually to search the actual level maps. Each compares a shortest route with the saved answer and checks that leaving the switch off cannot solve the room. Run Tests/replay.sh with Swift installed to replay all saved routes against the game logic. In the answer files, L and R move up-left and down-right, U and D move up-right and down-left, and ! flips the switch.
+Run `physics.py`, `cliffs.py`, `field.py`, `geometry.py` and `logic.py` in Tests to search the maps. Each compares a shortest route with the saved answer and checks both fixed settings. Run `bash Tests/replay.sh` with Swift installed to replay all saved routes against the game logic. In the answer files, L and R move up-left and down-right, U and D move up-right and down-left, and ! flips the switch.
+
+`python3 Tests/audit.py` runs 2,000 trials per room with a fixed seed. It gives the simulated player perfect knowledge of safe moves, including law changes. It chooses uniformly and avoids returning to the previous state when possible. A win must occur within 40 actions. This detects accidental routes. Human players may find different rooms easy or difficult.

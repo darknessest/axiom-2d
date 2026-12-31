@@ -21,7 +21,7 @@ struct FlightDeck {
                     for d in vectors where launchEdge(index,p,d) { lips.append((p,d)) }
                 }
                 if room.tile(p) == "E" { exit = p }
-                if "TN*".contains(room.tile(p)) { pads.append(p) }
+                if "T*".contains(room.tile(p)) { pads.append(p) }
             }
         }
     }
@@ -163,7 +163,7 @@ extension Painter {
         slab(camera.corners(0.942),-0.005,0,ink(id==2 ? 0x8b908a:0x787e7a),ice,ice)
         if pulse>0 { slab(camera.corners(0.94),-0.007,0,ice.opacity(pulse*0.6),ice,ice) }
     }
-    // Edge lights show the actual destination under the current law.
+    // Rim lights rotate with the marked edge.
     func guardEdge(_ camera:Camera,_ direction:Cell,_ color:Color,_ width:CGFloat) {
         let nx = camera.a*CGFloat(direction.x)+camera.b*CGFloat(direction.y)
         let ny = -camera.b*CGFloat(direction.x)+camera.a*CGFloat(direction.y)
@@ -329,5 +329,25 @@ extension Painter {
         mark.ring(night.opacity(0.8),0.66,-0.04,0.129)
         mark.ring(light,0.66,-0.04,0.069)
         if ready { mark.ring(ice.opacity(Double(1-sweep)),0.66+sweep*0.32,-0.04,0.048) }
+    }
+}
+
+extension Camera {
+    // First step to the intended coordinate, then rotate the world-space
+    // radius. Undo traces exactly the same arc in the other direction.
+    func quarterTurn(_ from:Cell,_ to:Cell,_ t:CGFloat) -> CGPoint {
+        let aim=Cell(to.y,6-to.x)
+        if !vectors.contains(aim-from) && vectors.contains(Cell(from.y,6-from.x)-to) {
+            return quarterTurn(to,from,1-t)
+        }
+        let stride=min(1,t/0.32)
+        let angle=Double.pi*0.5*Double(max(0,(t-0.32)/0.68))
+        let dx=CGFloat(aim.x-3), dy=CGFloat(aim.y-3)
+        let x=dx*CGFloat(cos(angle))-dy*CGFloat(sin(angle))
+        let y=dx*CGFloat(sin(angle))+dy*CGFloat(cos(angle))
+        let hub=center(Cell(3,3)), start=center(from)
+        let endX=hub.x+unit*(a*x+b*y)
+        let endY=hub.y+unit*tilt*(a*y-b*x)
+        return CGPoint(x:start.x+(endX-start.x)*stride,y:start.y+(endY-start.y)*stride)
     }
 }

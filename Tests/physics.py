@@ -1,4 +1,4 @@
-"""Find shortest solutions and verify mechanical dependencies of chapters 1 and 3."""
+"""Find shortest solutions and verify mechanical dependencies of chapter 1."""
 
 from collections import deque
 from pathlib import Path
@@ -15,10 +15,9 @@ def shift(i, step):
 
 
 class Arena:
-    def __init__(self, rows, linked, strip):
+    def __init__(self, rows, strip):
         source = "".join(rows)
         assert len(rows) == 7 and all(len(row) == 7 for row in rows)
-        self.linked = linked
         self.floor = {i for i, t in enumerate(source) if t not in '#%X '}
         self.walls = {i for i, t in enumerate(source) if t == "#"}
         self.cracked = {i for i, t in enumerate(source) if t == "%"}
@@ -30,7 +29,7 @@ class Arena:
         self.pads = {i for i, t in enumerate(source) if t in 'T*'}
         self.goal = source.index('E')
         self.start = (source.index('P'), frozenset(i for i, t in enumerate(source) if t in 'B*'), False, frozenset())
-        assert len(self.start[1]) == len(self.pads)
+        assert len(self.start[1]) >= len(self.pads)
 
     def advance(self, position, step):
         p, cubes, changed, rubble = position
@@ -40,7 +39,7 @@ class Arena:
             return
         if q not in cubes:
             return (q, cubes, changed, rubble)
-        if not self.linked and not changed and shift(p, -step) in self.walls - rubble:
+        if not changed and shift(p, -step) in self.walls - rubble:
             # Track one moving cube at a time. On contact it stays in
             # place, and the struck cube carries the remaining impulse.
             tile = q
@@ -76,12 +75,12 @@ class Arena:
             if result != position:
                 return result
             return
-        moving = cubes if changed and self.linked else {q}
+        moving = {q}
         landings = {shift(c, step) for c in moving}
         others = cubes - moving
         if not (landings <= floor and landings.isdisjoint(others)):
             return
-        if not self.linked and not changed:
+        if not changed:
             q = p if (p, -step) in self.guards else shift(p, -step)
             if q in self.gaps:
                 q = shift(q, -step)
@@ -97,7 +96,7 @@ class Arena:
         while queue:
             position, actions = queue.popleft()
             p, cubes, changed, rubble = position
-            if p == self.goal and cubes == self.pads:
+            if p == self.goal and self.pads <= cubes:
                 return actions
             for key, step in MOVES.items():
                 nxt = self.advance(position, step)
@@ -115,14 +114,14 @@ def verify():
     path = Path(__file__).resolve().parent
     source = (path.parent / 'Sources' / 'Axiom' / 'Physics.swift').read_text()
     rows = re.findall(r'^        "([ .#%PBET*X]{7})",', source, re.MULTILINE)
-    assert len(rows) == 56
+    assert len(rows) == 28
     model = (path.parent / 'Sources' / 'Axiom' / 'Model.swift').read_text()
     strips = re.findall(r'[(]([0-6]),([0-6]),(north|south|east|west),([1-7])[)]', model)
-    assert len(strips) == 36
+    assert len(strips) == 8
     answers = (path / 'physics.txt').read_text().splitlines()
-    assert len(answers) == 8
+    assert len(answers) == 4
     for i, answer in enumerate(answers):
-        arena = Arena(rows[7*i:7*i+7], i >= 4, strips[i if i < 4 else i+4])
+        arena = Arena(rows[7*i:7*i+7], strips[i])
         if i == 3:
             # One wall dissipates just enough energy to keep the cube
             # on the last floor tile. Removing it sends the cube over.
@@ -134,8 +133,7 @@ def verify():
             assert arena.advance(cleared, MOVES['R']) is None
         assert answer == arena.solve(), (i+1, answer, arena.solve())
         assert not arena.solve(switch=False), f'{i+1} can skip the law'
-        if i != 4:
-            assert not arena.solve(switch=False, altered=True), f'{i+1} can skip normal physics'
+        assert not arena.solve(switch=False, altered=True), f'{i+1} can skip normal physics'
         print(f'{i+1}: {len(answer)} steps  {answer}')
 
 

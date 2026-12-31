@@ -1,8 +1,10 @@
 # Axiom
 
-A turn-based SwiftUI puzzle game about rewriting the laws of a miniature world. Experiment with recoil, cliff descents, shared motion, tides, discontinuous steps, twisted space, reflections, distance and logic across 36 chambers.
+A SwiftUI puzzle game about changing one law of the world at a time. Thirty-six rooms explore recoil, gravity, friction, shared locations, lattice spacing, joined boundaries, reflection, memory and rotation. Only the first four contain cargo. In the rest, the experiment is how to reach a place that ordinary steps cannot reach.
 
-Tap the adjacent orange cube or swipe down and right to fire it through the cracked concrete. Ribbed steel stays intact. A gold magnet catches it. Walk onto the rubble and activate Follow Through before pushing the second cube. Blue fields absorb impacts. An open edge behind you can turn recoil into a fall.
+[Download the latest unsigned IPA](https://github.com/darknessest/axiom-2d/releases/latest/download/Axiom.ipa) while signed into GitHub in Safari. From LiveContainer, use **+** and select the downloaded file. Releases may lag the source on main.
+
+Tap the adjacent orange cube or swipe down and right to fire it through the cracked concrete. Ribbed steel stays intact. A gold magnet catches it. Walk onto the rubble and activate One-way force before pushing the second cube. Blue fields absorb impacts. An open edge behind you can turn recoil into a fall.
 
 * [Play guide, design notes, and new experiments](DESIGN.md)
 * [Native builds and private IPA releases](BUILD.md)
@@ -11,7 +13,7 @@ Open `Axiom.xcodeproj` with Xcode 16 or newer. The game has no external package 
 
 ## Checks
 
-Run `bash Tests/replay.sh` with Swift installed. The five Python solvers in `Tests/` also check that the normal laws alone cannot solve the rooms. Only a version tag or a manual release request starts the macOS workflow.
+Run `bash Tests/replay.sh` with Swift installed. The five Python solvers in `Tests/` also check that neither fixed setting can solve a room. Run `python3 Tests/audit.py` to measure how often a random sequence of safe actions reaches the exit. Only a version tag or a manual release request starts the macOS workflow.
 
 Axiom reopens the last chamber you entered on iOS. Each launch starts the room from its original layout. On the first launch after upgrading an older save, Axiom opens the furthest unlocked room.
 

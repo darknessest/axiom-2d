@@ -1,98 +1,100 @@
-"""Breadth-first check of the tide and quantum chambers."""
+"""Check the law transitions in chambers 09–16, including blind-play stress."""
 from collections import deque
 from pathlib import Path
+import random
 import re
 
-dirs = {'R': 1, 'L': -1, 'D': 1j, 'U': -1j}
+
+MOVES = {'R': 1, 'L': -1, 'D': 1j, 'U': -1j}
 
 
-def drift(floor, pads, robot, cubes, momentum, pushed, accelerate=True):
-    # The swift game keeps indices. Here a cube is identified by its old square.
-    moving = {c: c for c in cubes}
-    free = floor - pads - {pushed}
-    sliding = {c for c in cubes if c in free}
-    for phase in range(2 if accelerate else 1):
-        for c in sorted(sliding, key=lambda x: -moving[x].real):
-            if phase and c not in momentum:
-                continue
-            target = moving[c] + 1
-            if target not in floor or target == robot or target in moving.values():
-                sliding.remove(c)
-                continue
-            moving[c] = target
-            if target in pads:
-                sliding.remove(c)
-    # Contact with a stationary obstacle removes speed before the next turn.
-    stopped = {robot} | {p for c, p in moving.items() if c not in sliding}
-    for c in sorted(sliding, key=lambda x: -moving[x].real):
-        if moving[c] + 1 not in floor or moving[c] + 1 in stopped:
-            stopped.add(moving[c])
-    return frozenset(moving.values()), frozenset(moving.values()) - stopped
-
-
-def solve(m, tide, switch=True, accelerate=True):
-    floor = {p for p in m if m[p] not in ' #X'}
-    a, = [p for p in m if m[p] == 'P']
-    b = frozenset(p for p in m if m[p] == 'B')
-    c = frozenset(p for p in m if m[p] == '+')
-    pads = {p for p in m if m[p] == 'T'}
-    exit_, = [p for p in m if m[p] == 'E']
-    q = deque([(a, b, c, False, frozenset(), '')])
-    seen = set()
-    while q:
-        a, b, c, on, momentum, path = q.popleft()
-        key = (a, b, c, on, momentum)
-        if key in seen:
-            continue
-        assert len(seen) <= 500000
-        seen.add(key)
-        if a == exit_ and not c and pads == b:
-            return path
-        for direction, d in dirs.items():
-            p = a + d * (2 if on and not tide else 1)
-            if p not in floor:
-                continue
-            v = b
-            pushed = None
-            if p in b:
-                pushed = p + d
-                if pushed in b or pushed not in floor:
+def graph(rows, inertia):
+    assert len(rows) == 7 and all(len(r) == 7 for r in rows)
+    m = {x + y * 1j: v for y,row in enumerate(rows) for x,v in enumerate(row)}
+    symbols = ''.join(rows)
+    assert set(symbols) <= set(" .#XPE" if inertia else " .ACDPE")
+    for glyph in 'ACD':
+        assert symbols.count(glyph) in (0, 2)
+    floor = {p for p,v in m.items() if v not in " #X"}
+    start, = (p for p in floor if m[p] == 'P')
+    goal, = (p for p in floor if m[p] == 'E')
+    adj = {}
+    for p in floor:
+        for active in (False, True):
+            edges = adj[p,active] = {}
+            for k,d in MOVES.items():
+                origin = p
+                if active and not inertia and m[p] in 'ACD':
+                    origin, = (q for q in floor if q != p and m[q] == m[p])
+                target = origin + d
+                if active and inertia:
+                    while m.get(target,' ') not in " #":
+                        target += d
+                    if m.get(target) == '#':
+                        target -= d
+                if target not in floor or target == p:
                     continue
-                v = b - {p} | {pushed}
-            sliding = frozenset()
-            if on and tide:
-                v, sliding = drift(floor, pads, p, v, momentum, pushed, accelerate)
-            q.append((p, v, c - {p}, on, sliding, path + direction))
-        if switch:
-            q.append((a, b, c, not on, frozenset(), path + '!'))
-    return ''
+                edges[k] = target, active
+            edges['!'] = p, not active
+    return (start,False),goal,adj
 
 
-def verify_momentum():
-    row = set(range(7))
-    # A second pulse accelerates. Neither a magnet nor a blocking body can
-    # be skipped even when momentum would carry a cube beyond it.
-    assert drift(row, set(), -1, {0}, set(), None) == ({1}, {1})
-    assert drift(row, set(), -1, {1}, {1}, None) == ({3}, {3})
-    assert drift(row, {2}, -1, {1}, {1}, None) == ({2}, set())
-    assert drift(row, {2}, -1, {2}, set(), None) == ({2}, set())
-    assert drift(row, set(), 3, {0, 1}, {0, 1}, None) == ({1, 2}, set())
-    assert drift(row, set(), -1, {1, 2}, {1, 2}, None) == ({3, 4}, {3, 4})
-    assert drift(row, set(), -1, {1}, set(), 1) == ({1}, set())
+def solve(start, goal, adj, fixed=None):
+    """Breadth first. Try the entire room under either fixed law as well."""
+    initial = start if fixed is None else (start[0],fixed)
+    q = deque([(initial,'')])
+    seen = {initial}
+    while q:
+        state, path = q.popleft()
+        if state[0] == goal:
+            return path
+        for key,dest in adj[state].items():
+            if fixed is not None and key == '!':
+                continue
+            if dest not in seen:
+                seen.add(dest)
+                q.append((dest,path+key))
+
+
+def blind(start,goal,adj,attempts=2000):
+    """Uniform among safe moves and law changes. Avoid reversing if possible."""
+    rng = random.Random(92103)
+    choices = {}
+    wins = 0
+    for _ in range(attempts):
+        prev,state = None,start
+        for turn in range(40):
+            if (prev,state) not in choices:
+                moves = list(adj[state].values())
+                choices[prev,state] = [n for n in moves if n != prev] or moves
+            prev,state = state,rng.choice(choices[prev,state])
+            if state[0] == goal:
+                wins += 1
+                break
+    return wins / attempts
 
 
 if __name__ == '__main__':
-    verify_momentum()
     root = Path(__file__).resolve().parents[1]
-    source = (root / 'Sources' / 'Axiom' / 'Field.swift').read_text()
-    rooms = [re.findall(r'"([^"]+)"', rows) for rows in re.findall(r'map:\s*\[([^\]]+)\]', source)]
-    answers = (root / 'Tests' / 'field.txt').read_text().splitlines()
-    assert len(answers) == len(rooms) == 8
-    for i, rows in enumerate(rooms):
-        assert len(rows) == 7 and all(len(row) == 7 for row in rows)
-        m = {x + 1j*y: c for y, row in enumerate(rows) for x, c in enumerate(row)}
-        assert solve(m, i < 4) == answers[i]
-        assert not solve(m, i < 4, False)
-        if i < 4:
-            assert solve(m, True, accelerate=False) != answers[i]
-        print(i + 13, answers[i])
+    source = (root / 'Sources/Axiom/Field.swift').read_text()
+    rooms = [re.findall(r'"([^"]+)"',rows) for rows in re.findall(r'map:\s*\[([^\]]+)\]',source)]
+    paths = (root / 'Tests/field.txt').read_text().splitlines()
+    assert len(paths) == len(rooms) == 8
+    for i,rows in enumerate(rooms):
+        g = graph(rows,i<4)
+        path = solve(*g)
+        assert path and path == paths[i], (i,path)
+        assert solve(*g,False) is None and solve(*g,True) is None
+        # No room can be solved under just one fixed law.
+        # The opening experiments teach one crossing, the others need two or more.
+        state, _, adj = g
+        crossings = 0
+        for key in path:
+            destination = adj[state][key]
+            if key != '!' and destination[0] != state[0] + MOVES[key]:
+                crossings += 1
+            state = destination
+        assert crossings >= (1 if i % 4 == 0 else 2)
+        rate = blind(*g)
+        assert rate < 0.25, (i+9, rate)
+        print(f"Chamber {i+9}: {path}, blind clears {rate:.1%}")

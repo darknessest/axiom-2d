@@ -216,7 +216,7 @@ extension Motion {
                     let dock=moving.contains { room.pads.contains(b.cubes[$0]) }
                     let field=moving.contains { room.field(b.cubes[$0],d) }
                     if field { emit(.shield,boxArrival,0.87) }
-                    else if dock || launched || b.drifting.isEmpty {
+                    else {
                         emit(.clamp,boxArrival,dock ? 1:0.52)
                     }
                 }
@@ -226,6 +226,10 @@ extension Motion {
             else if walking {
                 let delta=b.bot-a.bot
                 if index<4 && !moving.isEmpty && !b.active { emit(.step,0.88,0.88) }
+                else if (8..<12).contains(index) && a.active {
+                    emit(.drag,0.06,0.54)
+                    emit(.clamp,0.94,0.75)
+                }
                 else if abs(delta.x)+abs(delta.y)>1 { emit(.shield,0.48,0.5) }
                 else {
                     emit(.step,0.45,0.43)

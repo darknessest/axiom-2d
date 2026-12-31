@@ -102,12 +102,14 @@
         brace.bot=Cell(1,1)
         let stopped=advance(3,brace,east)
         precondition(stopped.cubes.contains(Cell(6,1)) && stopped.rubble.contains(Cell(3,1)))
-        var tide=Run(rooms[12])
-        tide.active=true
-        tide=advance(12,tide,east)
-        precondition(tide.cubes==[Cell(2,2)] && tide.drifting==[Cell(2,2)])
-        tide=advance(12,tide,east)
-        precondition(tide.cubes==[Cell(4,2)] && tide.drifting.isEmpty && tide.won(rooms[12]))
+        precondition(rooms.dropFirst(4).allSatisfy { Run($0).cubes.isEmpty && $0.pads.isEmpty })
+        var echo=Run(rooms[28])
+        echo=advance(28,echo,east)
+        precondition(echo.lastStep==east)
+        echo.active=true
+        precondition(stepTarget(28,echo,south)==echo.bot+east+south)
+        precondition(advance(28,echo,west)==echo)
+        precondition(!rooms[32].open(Cell(3,3)))
         var seam=Run(rooms[20])
         seam.bot=Cell(0,3)
         guard case .fell=stepResult(20,seam,west) else { fatalError("closed rim") }
@@ -165,8 +167,8 @@
         precondition(discharge.scan==1 && discharge.discharge==0 && discharge.next==0)
         let ready=Extraction(age:1.6)
         precondition(ready.rails==0 && ready.discharge==1 && ready.next==1 && ready.focus==0)
-        // Check every exposed floor edge in every room with the power off.
-        for i in rooms.indices {
+        // Check every exposed floor edge in the two chapters with fields.
+        for i in 0..<8 {
             let r=rooms[i]
             var sample=Run(r)
             var sealed=0, exposedEdges=0
@@ -214,7 +216,7 @@
                         precondition(!obstruction(i,state,direction).reason.isEmpty)
                     }
                 }
-                if key == "!" { state.active.toggle(); state.drifting=[] }
+                if key == "!" { state.active.toggle() }
                 else {
                     let d = vectors[Array("LUDR").firstIndex(of:key)!]
                     let dx=Double(d.x-d.y)*48, dy=Double(d.x+d.y)*30

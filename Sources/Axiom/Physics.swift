@@ -1,13 +1,7 @@
-// MARK: Chapters 1 and 3. One switch applies to the whole scope.
+// MARK: Reciprocity
 private func recoilRoom(_ title: String, _ hint: String, _ map: [String]) -> Room {
-    Room(title: title, scope: "Player", law: "Follow Through",
-         tip: "Brace against steel to launch. Shots break cracked panels. Gold catches the cube. Follow Through gives a short push.",
-         hint: hint, map: map)
-}
-
-private func linkedRoom(_ title: String, _ hint: String, _ map: [String]) -> Room {
-    Room(title: title, scope: "Object", law: "Entanglement",
-         tip: "Push one cube at a time. Switch on to move every cube in unison.",
+    Room(title: title, law: "One-way force",
+         tip: "Normally a push throws you back. Brace against steel to launch a cube. Switch on to cancel the reaction and follow the cube forward.",
          hint: hint, map: map)
 }
 
@@ -30,14 +24,14 @@ let physicsRooms: [Room] = [
         " #PB..%",
         "  ..T  ",
     ]),
-    recoilRoom("Chain Reaction", "Twice the void gives you a way back. The third time it keeps you.", [
-        " ..E   ",
-        " ...   ",
-        " .BT   ",
-        "   ...#",
-        "#. .BT.",
-        ".B .P. ",
-        ".T  .. ",
+    recoilRoom("Counterweight", "Keep the cube on this island. Send yourself across.", [
+        "       ",
+        "E      ",
+        ".   .. ",
+        ". .... ",
+        "  ..B. ",
+        "  .P.. ",
+        "   ..  ",
     ]),
     recoilRoom("The Far Side", "The broken wall steals just enough speed. The last push turns a corner.", [
         " ....ET",
@@ -48,63 +42,7 @@ let physicsRooms: [Room] = [
         " #PB.. ",
         "  ..T# ",
     ]),
-    linkedRoom("Twins", "Two islands share a single pulse.", [
-        "       ",
-        "  .B.T ",
-        "  ...# ",
-        "       ",
-        " .PB.T ",
-        " .#.E. ",
-        "       ",
-    ]),
-    linkedRoom("Phase Shift", "One twin must leave before the other.", [
-        "  ...# ",
-        "  .B.T ",
-        "  .... ",
-        "       ",
-        " .PB..T",
-        " .##.E.",
-        "    .. ",
-    ]),
-    linkedRoom("Parallax", "Turn together. Arrive alone.", [
-        "  .T.. ",
-        "  ..B# ",
-        "       ",
-        " #...# ",
-        " T.... ",
-        " ...B. ",
-        " .E.P. ",
-    ]),
-    linkedRoom("Counterpoint", "The far lock closes first.", [
-        "   ... ",
-        "  .B.T ",
-        "       ",
-        " ..... ",
-        " .B... ",
-        " T..P# ",
-        " E..#  ",
-    ]),
 ]
-
-func physicsMove(_ room: Room, _ state: Run, _ d: Cell) -> Run {
-    var next = state
-    let front = state.bot + d
-    guard state.open(room,front) else { return state }
-    next.bot = front
-    guard let hit = state.cubes.firstIndex(of: front) else { return next }
-
-    if state.active {
-        // Simultaneous translation permits entering a cell another cube vacates.
-        next.cubes = state.cubes.map { $0 + d }
-        guard next.cubes.allSatisfy({ room.open($0) }) else { return state }
-    } else {
-        let target = front + d
-        guard room.open(target), !state.cubes.contains(target) else { return state }
-        next.cubes[hit] = target
-    }
-
-    return next
-}
 
 // Energy is measured in tiles of sliding range. Breaking a wall or
 // transferring momentum to another cube consumes an extra unit.

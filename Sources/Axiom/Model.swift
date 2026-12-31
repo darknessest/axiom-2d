@@ -9,7 +9,6 @@ struct Cell: Hashable {
 
 struct Room {
     let title: String
-    let scope: String
     let law: String
     let tip: String
     let hint: String
@@ -17,9 +16,8 @@ struct Room {
     let pads: [Cell]
     fileprivate var guards:[Cell:Cell] = [:]
     func field(_ p:Cell,_ d:Cell) -> Bool { guards[p] == d }
-    init(title:String,scope:String,law:String,tip:String,hint:String,map:[String]) {
+    init(title:String,law:String,tip:String,hint:String,map:[String]) {
         self.title=title
-        self.scope=scope
         self.law=law
         self.tip=tip
         self.hint=hint
@@ -27,14 +25,14 @@ struct Room {
         self.tiles=chars
         var switches:[Cell]=[]
         for y in 0..<7 {
-            for x in 0..<7 where "T*N".contains(chars[y][x]) { switches.append(Cell(x,y)) }
+            for x in 0..<7 where "T*".contains(chars[y][x]) { switches.append(Cell(x,y)) }
         }
         self.pads=switches
     }
-    // 7 rows. . floor, # reinforced wall, % cracked wall, space void, P bot, E exit, B cube, T socket, * cube on socket, X laser, + collectible
+    // 7 rows. . floor, # reinforced wall, % cracked wall, space void, P bot, E exit, B cube, T socket, * cube on socket, X hazard, + crystal, A/C/D twins, O spindle
     func tile(_ p:Cell) -> Character { p.inside ? tiles[p.y][p.x] : " " }
     func wall(_ p:Cell) -> Bool { tile(p) == "#" || tile(p) == "%" }
-    func open(_ p:Cell) -> Bool { tile(p) != " " && !wall(p) && tile(p) != "X" }
+    func open(_ p:Cell) -> Bool { tile(p) != " " && !wall(p) && tile(p) != "X" && tile(p) != "O" }
     func cells(_ symbol:Character) -> [Cell] {
         var result:[Cell]=[]
         for y in 0..<7 { for x in 0..<7 where tile(Cell(x,y)) == symbol { result.append(Cell(x,y)) } }
@@ -47,7 +45,7 @@ struct Run:Equatable {
     var chips: [Cell]
     var active = false
     var rubble:Set<Cell> = []
-    var drifting:Set<Cell> = []
+    var lastStep=Cell(0,0)
     func open(_ room:Room,_ p:Cell) -> Bool { room.open(p) || rubble.contains(p) }
     init(_ room:Room) {
         bot = room.cells("P")[0]
@@ -55,30 +53,22 @@ struct Run:Equatable {
         chips = room.cells("+")
     }
     func powered(_ room:Room) -> Bool {
-        chips.isEmpty && room.pads.allSatisfy { reaches($0,room) == wantsSignal($0,room) }
+        chips.isEmpty && room.pads.allSatisfy { cubes.contains($0) }
     }
     func won(_ room:Room) -> Bool { room.tile(bot) == "E" && powered(room) }
 }
 
-// One field strip per room, in the same chapter order as the maps.
+// Field strips in the first two chapters, in the same chapter order as the maps.
 // (start X, start Y, outward normal, length). A strip extends along the
 // positive axis perpendicular to its normal. Leave all powered routes clear.
 let rooms:[Room] = {
-    var result = Array(physicsRooms.prefix(4)) + cliffRooms + Array(physicsRooms.suffix(4))
-    result += fieldRooms + geometryRooms + logicRooms
+    var result = physicsRooms + cliffRooms + earlyWorldRooms + geometryRooms + lateWorldRooms
     let west=Cell(-1,0), east=Cell(1,0), north=Cell(0,-1), south=Cell(0,1)
     let strips:[(Int,Int,Cell,Int)] = [
-        (1,3,south,2), (2,6,south,3), (1,0,north,3), (2,0,north,3),
-        (2,0,north,2), (1,0,west,2),  (0,0,north,3), (6,3,east,3),
-        (1,4,north,3), (2,2,south,3), (1,4,west,3),  (1,3,west,3),
-        (1,2,south,3), (1,4,west,2),  (6,4,east,3),  (4,0,north,3),
-        (3,1,north,3), (6,3,east,3),  (1,0,north,3), (0,1,west,3),
-        (2,6,north,2), (0,3,north,3), (1,3,east,3),  (2,0,east,1),
-        (5,1,east,3),  (5,0,east,3),  (5,0,east,3),  (4,0,north,2),
-        (5,1,east,3),  (1,5,south,3), (1,1,west,3),  (2,5,south,3),
-        (1,1,north,3), (1,2,west,3),  (2,1,north,3), (1,1,north,3)
+        (1,3,south,2), (2,6,south,3), (0,1,west,3), (2,0,north,3),
+        (2,0,north,2), (1,0,north,3),  (0,0,north,3), (6,4,east,3),
     ]
-    precondition(strips.count==result.count)
+    precondition(strips.count==8 && result.count==36)
     for (i,(x,y,d,length)) in strips.enumerated() {
         for k in 0..<length {
             let p=Cell(x+abs(d.y)*k,y+abs(d.x)*k)
@@ -88,7 +78,7 @@ let rooms:[Room] = {
     }
     return result
 }()
-let chapters = ["Reciprocity","Free Fall","Linked Matter","Tidal Fields","Discontinuity","Seams","Reflection","Distance","Logic"]
+let chapters = ["Reciprocity","Free Fall","Inertia","Resonance","Lattice","Seams","Reflection","Afterimage","Orbit"]
 let vectors = [Cell(-1,0), Cell(0,-1), Cell(0,1), Cell(1,0)]
 
 // A fall carries an animation state, never a playable position. The
@@ -106,10 +96,11 @@ enum Step {
 }
 
 // Evaluate the current law before checking the floor. A seam can
-// wrap safely, and a quantum step can skip a hole without landing in it.
+// wrap safely, and a double step can skip a hole without landing in it.
 func stepTarget(_ index:Int,_ state:Run,_ d:Cell) -> Cell {
-    if (20..<28).contains(index) { return geometryStep(state.bot,d,index-20,state.active) }
-    if (16..<20).contains(index) && state.active { return state.bot+d+d }
+    if (8..<16).contains(index) { return earlyTarget(index,state,d) }
+    if (16..<28).contains(index) { return geometryTarget(index,state,d) }
+    if index>=28 { return lateTarget(index,state,d) }
     return state.bot+d
 }
 
@@ -136,12 +127,14 @@ func stepResult(_ index:Int, _ state:Run, _ d:Cell) -> Step {
         case .miss: return .fell(state,d)
         }
     }
-    else if room.tile(stepTarget(index,state,d))==" " { return .fell(state,d) }
-    else if index < 12 { next = physicsMove(room,state,d) }
-    else if index < 20 { next = fieldMove(room,state,d,index-12) }
-    else if index < 28 { next = geometryMove(room,state,d,index-20) }
-    else { next = physicsMove(room,state,d) }
-    if next == state { return .blocked }
+    else {
+        let target=stepTarget(index,state,d)
+        if room.tile(target)==" " { return .fell(state,d) }
+        guard target != state.bot && room.open(target) else { return .blocked }
+        next=state
+        next.bot=target
+        if (28..<32).contains(index) { next.lastStep=d }
+    }
     let position = next.bot
     next.chips.removeAll { $0 == position }
     return .moved(next)
@@ -175,12 +168,7 @@ func obstruction(_ index:Int,_ state:Run,_ d:Cell) -> Obstruction {
     if symbol=="X" { return Obstruction(p,"The red cross marks a live hazard.") }
     if symbol==" " { return Obstruction(p,"Open edge. A step here would drop you.") }
     if state.cubes.contains(p) {
-        if (8..<12).contains(index) && state.active {
-            for cube in state.cubes where !room.open(cube+d) {
-                return Obstruction(cube,"A linked cube is blocked. Unlink to move one.")
-            }
-        }
-        let target=(20..<28).contains(index) ? geometryStep(p,d,index-20,state.active):p+d
+        let target=p+d
         if room.field(p,d) { return Obstruction(p,"The field stops the cube.") }
         if !state.open(room,target) {
             let why=room.tile(target)=="%" ? "A short push cannot break a cracked panel." :
@@ -190,14 +178,13 @@ func obstruction(_ index:Int,_ state:Run,_ d:Cell) -> Obstruction {
         if state.cubes.contains(target) { return Obstruction(target,"Another cube blocks the push.") }
         if index<4 && !state.active {
             let behind=start-d
-            return Obstruction(behind,"Another cube blocks recoil. Try Follow Through.")
+            return Obstruction(behind,"Another cube blocks recoil. Switch off the reaction.")
         }
         return Obstruction(p,"Push from another side of the cube.")
     }
     if isCliff(index) { return Obstruction(p,"Stand at the edge and swipe toward the landing.") }
-    if (12..<16).contains(index) && state.active {
-        return Obstruction(p,"Swipe one step at a time while the cubes drift.")
-    }
+    if symbol=="O" { return Obstruction(p,"The spindle is fixed. Circle around it.") }
+    if p==start { return Obstruction(p,"This step returns to its starting point.") }
     return Obstruction(p,"Blocked. Try "+room.law+".")
 }
 

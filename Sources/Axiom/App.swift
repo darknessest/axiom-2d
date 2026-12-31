@@ -45,7 +45,7 @@ struct Console:View {
     }
     var room:Room { rooms[index] }
     var done:Bool { run.won(room) }
-    var accent:Color { room.scope == "Player" ? ice : room.scope == "Object" ? warm : violet }
+    var accent:Color { ice }
 
     func music(_ n:Int,_ silent:Bool) {
         #if os(iOS)
@@ -117,7 +117,14 @@ struct Console:View {
             let launched=index<4 && state.bot==next.bot && heavy && room.tile(state.bot-d)=="#"
             let drop=isCliff(index) && tier(index,state.bot) != tier(index,next.bot)
             let flight=launched ? Shot(state,next,d):nil
-            let duration=flight?.duration ?? (drop ? 0.63 : heavy ? 0.48:0.34)
+            let delta=next.bot-state.bot
+            let span=abs(delta.x)+abs(delta.y)
+            var duration=heavy ? 0.48:0.34
+            if drop { duration=state.active ? 0.945:0.63 }
+            else if let flight { duration=flight.duration }
+            else if (8..<12).contains(index) && span>1 { duration=0.25+0.12*Double(span) }
+            else if index>=32 && state.active { duration=0.73 }
+            else if index>=12 && span>1 { duration=0.49 }
             enqueue(Motion(states:[state,next],start:timestamp,duration:duration,flight:flight))
             message=""
             if next.won(room) { solved=max(solved,index+1) }
@@ -127,7 +134,6 @@ struct Console:View {
         guard !done && !committed && motion.end-now()<0.66 else { return }
         var next=run
         next.active.toggle()
-        next.drifting=[]
         history.append(run)
         enqueue(Motion(states:[run,next],start:now(),duration:0.38))
         run=next
@@ -148,7 +154,7 @@ struct Console:View {
     func turn(_ n:Int,_ offset:Double) { orbit.go(n,offset); message="" }
     func power(_ time:Double,_ width:CGFloat,_ center:CGFloat,_ bottom:CGFloat,_ amount:Double) -> some View {
         let pulse = motion.states.first?.active != run.active && !motion.states.isEmpty ? sin(clamp01((time-motion.start)/0.38)*Double.pi):0
-        let switchReach=isCliff(index) && !deckLocked(index,run) && vectors.contains { d in
+        let switchReach=index==4 && !deckLocked(index,run) && vectors.contains { d in
             dropTarget(index,run.bot,d,run.active)==nil && dropTarget(index,run.bot,d,!run.active) != nil
         }
         let travel = max(0,width-60)
@@ -187,7 +193,7 @@ struct Console:View {
         let width=min(460,size.width-122)
         let compact=size.height<510
         return VStack(spacing:6) {
-            Text("—  "+digits(index+1)+"  —").font(mono(12)).foregroundColor(ink(0xff8676))
+            Text(digits(index+1)+"   /   "+room.law.uppercased()).font(mono(12)).foregroundColor(ink(0xff8676))
             Text(room.title.uppercased()).font(.system(size:compact ? 20:28,weight:.heavy))
                 .lineLimit(1).minimumScaleFactor(0.55)
         }.frame(width:width)

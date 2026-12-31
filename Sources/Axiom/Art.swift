@@ -276,3 +276,53 @@ struct Painter {
         poly(ink(0xe97f1d),0,-0.53,0,-0.12,0.32,-0.61)
     }
 }
+
+extension Painter {
+    // Instruments are drawn in tile coordinates so they remain attached
+    // to the deck throughout a camera turn.
+    func mark(_ camera:Camera,_ color:Color,_ width:CGFloat,_ ax:CGFloat,_ ay:CGFloat,_ bx:CGFloat,_ by:CGFloat) {
+        let a=camera.a, b=camera.b
+        line(color,width,a*ax+b*ay,(a*ay-b*ax)*camera.tilt,a*bx+b*by,(a*by-b*bx)*camera.tilt)
+    }
+    func resonator(_ camera:Camera,_ symbol:Character,_ live:Bool,_ paired:Bool,_ wave:CGFloat) {
+        let light=symbol=="A" ? ice:(symbol=="C" ? warm:ink(0xcfafff))
+        let color=light.opacity(live ? 1:0.73)
+        floorPaint(camera,night,0.92)
+        floorPaint(camera,color,0.81)
+        floorPaint(camera,ink(0x252731),0.74)
+        if symbol=="A" {
+            ring(color,0.31,0,0.085)
+        } else if symbol=="C" {
+            for j:CGFloat in [-0.12,0.12] { mark(camera,color,0.095,-0.23,j,0.23,j) }
+        } else {
+            mark(camera,color,0.09,0,-0.26,-0.23,0.18)
+            mark(camera,color,0.09,0,-0.26,0.23,0.18)
+            mark(camera,color,0.09,-0.24,0.18,0.24,0.18)
+        }
+        if paired {
+            glow(light,0,-0.14,1.64,1.05)
+            ring(light,0.59+wave*0.07,-0.19-wave*0.11,0.055)
+        }
+    }
+    func memory(_ camera:Camera,_ d:Cell,_ active:Bool) {
+        let dx=CGFloat(d.x), dy=CGFloat(d.y)
+        for side:CGFloat in [-1,1] {
+            let x=dx*0.34+side*dy*0.2, y=dy*0.34-side*dx*0.2
+            mark(camera,night,0.18,x,y,dx*0.56,dy*0.56)
+            mark(camera,active ? ice:warm,0.10,x,y,dx*0.56,dy*0.56)
+        }
+    }
+    func spindle(_ camera:Camera,_ time:Double,_ live:Bool) {
+        let lamp=live ? ice:muted
+        floorPaint(camera,night,0.94)
+        ring(lamp,0.56,-0.02,0.046)
+        slab(camera.corners(0.39),-0.43,0.44,ink(0x565854),ink(0x343632),night)
+        ring(lamp,0.25,-0.45,0.065)
+        let theta=live ? time*1.72:0
+        let a=CGFloat(cos(theta)), b=CGFloat(sin(theta))
+        for sign:CGFloat in [-1,1] {
+            mark(camera,lamp,0.08,a*0.28+sign*b*0.10,b*0.28-sign*a*0.10,a*0.40-b*0.12,b*0.40+a*0.12)
+        }
+        if live { glow(ice,0,-0.44,0.8,0.54) }
+    }
+}

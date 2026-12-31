@@ -1,119 +1,151 @@
-let geometryRooms: [Room] = [
-    Room(title: "Outer Circuit", scope: "World", law: "Edge loop",
-         tip: "Walk or push off an outer edge to return on the opposite edge.",
-         hint: "Two horizons hide the high crystal.",
-         map: ["  .+   ",
-               "  ..###",
-               "  ## .E",
-               "..P# ..",
-               ".##  #.",
-               " #   #+",
-               "  ....."]),
-    Room(title: "Freight Loop", scope: "World", law: "Edge loop",
-         tip: "Walk or push off an outer edge to return on the opposite edge.",
-         hint: "The lower cargo knows the way out.",
-         map: ["  .+   ",
-               "  T.##E",
-               "    X..",
-               "BP.  T.",
-               ".X. ##.",
-               "... ##.",
-               "  B  .."]),
-    Room(title: "Inside Out", scope: "World", law: "Twisted loop",
-         tip: "Cross an outer edge to reappear at its mirror point on the opposite edge.",
-         hint: "The center survives the twist.",
-         map: ["..   ..",
-               ".+   .E",
-               " #   # ",
-               ".. # ..",
-               ".. # .+",
-               "P. # ..",
-               "##   ##"]),
-    Room(title: "Through the Needle", scope: "World", law: "Twisted loop",
-         tip: "Cross an outer edge to reappear at its mirror point on the opposite edge.",
-         hint: "Each weight needs a different horizon.",
-         map: ["... ..E",
-               " T# X..",
-               ".T. #..",
-               "### #.#",
-               "#.# .PB",
-               "..X #..",
-               ".+  .B."]),
-    Room(title: "Skip Stitch", scope: "World", law: "Side mirror",
-         tip: "Up-left and down-right steps flip you and pushed cubes to the opposite row.",
-         hint: "Three steps. Silence in the middle.",
-         map: ["       ",
-               " .P# . ",
-               " .## E ",
-               "   X . ",
-               " .## . ",
-               " ..+.X ",
-               "       "]),
-    Room(title: "Bank Shot", scope: "World", law: "Side mirror",
-         tip: "Up-left and down-right steps flip you and pushed cubes to the opposite row.",
-         hint: "Two pushes before the glass wakes.",
-         map: ["  # .. ",
-               " PB... ",
-               "  # #E ",
-               "  # ## ",
-               " .X... ",
-               " .#+.T ",
-               "  # ## "]),
-    Room(title: "Order Matters", scope: "World", law: "Cross mirror",
-         tip: "Every step mirrors you or a cube across the parallel centerline.",
-         hint: "Return to the first light by the way you came.",
-         map: ["   #.. ",
-               " #P#.. ",
-               " # # + ",
-               "  #X#  ",
-               " +.##. ",
-               " .# #E ",
-               " #     "]),
-    Room(title: "Last Reflection", scope: "World", law: "Cross mirror",
-         tip: "Every step mirrors you or a cube across the parallel centerline.",
-         hint: "Two steps to the mirror. One to send the weight.",
-         map: [" ###.E ",
-               " .#... ",
-               " ..P#.+",
-               "##.X.##",
-               ".+#.B. ",
-               " ...#. ",
-               " T.### "]),
+// Three experiments in what it means for two points to be adjacent.
+// The exit is always live. Nothing has to be collected or pushed.
+let geometryRooms:[Room] = [
+    // Lattice
+    Room(title:"Measured Mile",  law:"Double spacing",
+         tip:"Change the spacing of the world. Every step spans two tiles instead of one. Only the landing counts.",
+         hint:"The missing floor counts as one beat. Watch which foot reaches the corner.",
+         map:[" .P.X..",
+              "     ..",
+              "E    ..",
+              ".    ..",
+              ".    ..",
+              ".... ..",
+              "..X... "]),
+    Room(title:"Half Steps",  law:"Double spacing",
+         tip:"Change the spacing of the world. Every step spans two tiles instead of one. Only the landing counts.",
+         hint:"A long stride keeps finding the same half of the grid. Break the rhythm.",
+         map:["     E ",
+              "...  . ",
+              ".....X ",
+              "...X...",
+              " X. ...",
+              " P  ...",
+              "       "]),
+    Room(title:"Stairwell",  law:"Double spacing",
+         tip:"Change the spacing of the world. Every step spans two tiles instead of one. Only the landing counts.",
+         hint:"Take the diagonal apart. Each break has a near bank and a far bank.",
+         map:["E.   ..",
+              "..   ..",
+              " X .. .",
+              " ..X.. ",
+              ".... X ",
+              " .   ..",
+              "..   .P"]),
+    Room(title:"Between Beats",  law:"Double spacing",
+         tip:"Change the spacing of the world. Every step spans two tiles instead of one. Only the landing counts.",
+         hint:"The neighboring exit lies a world away. Cross the middle before you turn.",
+         map:[" ...  .",
+              " ......",
+              "   ..X.",
+              "E  X  P",
+              ". ..   ",
+              "...... ",
+              ".  ... "]),
+    // Seams
+    Room(title:"Outer Circuit",  law:"Edge loop",
+         tip:"One pair of opposite edges meets at a time. Switch to join the other pair. Swipe out across a joined edge.",
+         hint:"Two different horizons lead home. The far side of the first is the beginning of the second.",
+         map:["  ...  ",
+              "  E..  ",
+              "  X  ..",
+              "..PX ..",
+              "..    .",
+              " X   ..",
+              "  ....."]),
+    Room(title:"Three Folds",  law:"Edge loop",
+         tip:"One pair of opposite edges meets at a time. Switch to join the other pair. Swipe out across a joined edge.",
+         hint:"The exit is close enough to see. The way to it touches three horizons.",
+         map:["  . .. ",
+              "...X...",
+              " .E    ",
+              "  X   .",
+              "  P   .",
+              "...X...",
+              "    .. "]),
+    Room(title:"Inside Out",  law:"Twisted loop",
+         tip:"One pair of opposite edges meets at a time. Each crossing reverses your position along the edge. Switch to change the joined pair.",
+         hint:"A shore two steps from one corner meets a shore two steps from its opposite.",
+         map:["  E..  ",
+              "    X..",
+              "     ..",
+              "..XP.. ",
+              "...    ",
+              " ..    ",
+              " ..    "]),
+    Room(title:"Through the Needle",  law:"Twisted loop",
+         tip:"One pair of opposite edges meets at a time. Each crossing reverses your position along the edge. Switch to change the joined pair.",
+         hint:"The far corner is a decoy. Count from the other end.",
+         map:[" .E  . ",
+              " .X  . ",
+              "  P ...",
+              " ..X...",
+              "... .. ",
+              ".    ..",
+              "     .."]),
+    // Reflection
+    Room(title:"Butterfly",  law:"Side mirror",
+         tip:"Switch on to reflect your row with every step along the left–right axis. Steps along the other axis stay ordinary.",
+         hint:"The two wings touch where one short step casts a long shadow.",
+         map:["....   ",
+              "....X..",
+              "     ..",
+              "E.   .P",
+              "..     ",
+              "..X....",
+              "   ...."]),
+    Room(title:"Inverted Arch",  law:"Side mirror",
+         tip:"Switch on to reflect your row with every step along the left–right axis. Steps along the other axis stay ordinary.",
+         hint:"Walk down to climb. Keep the high bridge still until its last step.",
+         map:[" ... . ",
+              "X.....X",
+              "E     P",
+              ".     .",
+              ".     .",
+              ".     .",
+              ".     ."]),
+    Room(title:"Order Matters",  law:"Cross mirror",
+         tip:"Switch on to reflect your position across the axis of each step. Changing the order of two steps changes where you land.",
+         hint:"The missing rung is reflected across the shaft. Try the other direction first.",
+         map:["   ....",
+              "     . ",
+              " .  .. ",
+              " .X... ",
+              " P.X   ",
+              "       ",
+              "E...   "]),
+    Room(title:"Last Reflection",  law:"Cross mirror",
+         tip:"Switch on to reflect your position across the axis of each step. Changing the order of two steps changes where you land.",
+         hint:"The middle line absorbs a reflection. Cross it before seeking the far corner.",
+         map:["   .  P",
+              "  .. ..",
+              ". ..X..",
+              "...   .",
+              "       ",
+              " ..X   ",
+              "...E   "]),
 ]
 
-// The bot and the cube traverse the same directed edge rule. Applying a
-// mirrored step twice restores the transverse coordinate, including on a push.
-func geometryStep(_ from: Cell, _ d: Cell, _ index: Int, _ active: Bool) -> Cell {
-    var p = from + d
-    guard active else { return p }
-
-    if index < 4 {
-        // Glue opposite edges, reversing the seam in the second pair of rooms.
-        if !p.inside {
-            if index >= 2 {
-                if d.x != 0 { p.y = 6 - p.y }
-                else { p.x = 6 - p.x }
-            }
-            p.x = (p.x + 7) % 7
-            p.y = (p.y + 7) % 7
+// Campaign indices are zero-based. The solver and the renderer both use
+// this destination before testing the landing for a wall, gap or hazard.
+func geometryTarget(_ index:Int,_ state:Run,_ d:Cell) -> Cell {
+    var p=state.bot+d
+    if index<20 { return state.active ? p+d:p }
+    if index<24 {
+        // A cylinder joins one pair of boundaries. A half twist reverses
+        // distance along the crossing. An unjoined edge remains a cliff.
+        if state.active && !(0...6).contains(p.x) {
+            p.x=(p.x+7)%7
+            if index>=22 { p.y=6-p.y }
+        } else if !state.active && !(0...6).contains(p.y) {
+            p.y=(p.y+7)%7
+            if index>=22 { p.x=6-p.x }
         }
-    } else {
-        // Shifting and reflecting in perpendicular directions do not commute.
-        if d.x != 0 { p.y = 6 - p.y }
-        else if index >= 6 { p.x = 6 - p.x }
+        return p
+    }
+    if state.active {
+        if d.x != 0 { p.y=6-p.y }
+        else if index>=26 { p.x=6-p.x }
     }
     return p
-}
-
-func geometryMove(_ room: Room, _ state: Run, _ d: Cell, _ index: Int) -> Run {
-    let destination = geometryStep(state.bot, d, index, state.active)
-    guard room.open(destination) else { return state }
-    var next = state
-    if let i = state.cubes.firstIndex(of: destination) {
-        let target = geometryStep(destination, d, index, state.active)
-        guard room.open(target), !state.cubes.contains(target) else { return state }
-        next.cubes[i] = target
-    }
-    next.bot = destination
-    return next
 }

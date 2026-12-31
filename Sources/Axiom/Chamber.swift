@@ -41,7 +41,7 @@ struct Chamber<Labels:View>:View {
         let pulse = old.active != new.active ? sin(t*Double.pi):0
         let wave = CGFloat(sin(time*2.7))
         let visible=clock>0.70 || old==new
-        let options:[Step]=visible ? vectors.map { stepResult(index,new,$0) }:[]
+        let options:[Step]=visible && index<5 ? vectors.map { stepResult(index,new,$0) }:[]
         let legal=options.compactMap { $0.destination?.bot }
         let showing=visible && missed==nil && shot==nil && victory<=0
         var aim:(Cell,Cell,Bool)?
@@ -105,7 +105,7 @@ struct Chamber<Labels:View>:View {
             for d in vectors where room.field(p,d) && !near(d) {
                 brush.barrier(camera,d,time,fieldImpact(p,d))
             }
-            if p==new.bot && showing {
+            if p==new.bot && showing && index<5 {
                 for i in vectors.indices {
                     let d=vectors[i]
                     switch options[i] {
@@ -119,20 +119,37 @@ struct Chamber<Labels:View>:View {
             }
             if symbol=="X" { brush.hazard(camera) }
             if deck.pads.contains(p) {
-                if index>=28 {
-                    let satisfied = new.reaches(p,room) == new.wantsSignal(p,room)
-                    let color = symbol=="N" ? ink(0xff5574) : warm
-                    brush.floorPaint(camera,satisfied ? ice:color,0.97)
-                    brush.floorPaint(camera,ink(0x272336),0.82)
-                    brush.floorPaint(camera,color,0.67)
-                    brush.floorPaint(camera,ink(0x29233c),0.47)
-                    if new.wantsSignal(p,room) { brush.floorPaint(camera,color,0.25) }
-                } else { brush.socket(camera,(clock<contact ? old:new).cubes.contains(p)) }
+                brush.socket(camera,(clock<contact ? old:new).cubes.contains(p))
             }
+            if (12..<16).contains(index) && "ACD".contains(symbol) {
+                let paired=new.active && room.tile(new.bot)==symbol
+                brush.resonator(camera,symbol,new.active,paired,wave)
+            }
+            if (20..<24).contains(index) && room.open(p) {
+                for d in vectors where !(p+d).inside && (d.x != 0)==new.active {
+                    let light=index>=22 ? violet:ice
+                    brush.guardEdge(camera,d,night,0.16)
+                    brush.guardEdge(camera,d,light,0.082)
+                }
+            }
+            if new.active && (16..<20).contains(index) && room.open(p) {
+                // A stride preserves the parity of both coordinates.
+                // Thin mint registration marks show the current sublattice.
+                if (p.x-new.bot.x)%2==0 && (p.y-new.bot.y)%2==0 {
+                    for d in vectors { brush.guardEdge(camera,d,ice.opacity(0.78),0.046) }
+                }
+            }
+            if new.active && (24..<28).contains(index) {
+                // The two fixed lines of the reflections are physical
+                // markings. The room can turn without changing either axis.
+                if p.y==3 { brush.mark(camera,violet,0.07,-0.46,0,0.46,0) }
+                if index>=26 && p.x==3 { brush.mark(camera,ice,0.07,0,-0.46,0,0.46) }
+            }
+            if symbol=="O" { brush.spindle(camera,time,new.active) }
             if symbol=="E" && victory<=0 {
                 brush.gate(powered,time,sequence,deck.crystals,loaded)
             }
-            if showing && legal.contains(p) && p != new.bot && symbol != "E" && victory<=0 {
+            if showing && legal.contains(p) && vectors.contains(p-new.bot) && symbol != "E" {
                 brush.dot(ice,0,0,0.25,0.15)
                 brush.ring(ice.opacity(0.55),0.24+wave*0.05,0,0.028)
             }
@@ -153,11 +170,11 @@ struct Chamber<Labels:View>:View {
                 brush.x=point.x
                 brush.y=point.y+rise(p)
                 if lift>0 { brush.safetyRail(camera,d,lift) }
-                else if p != new.bot {
+                else {
                     brush.guardEdge(camera,d,ice.opacity(0.50),0.056)
                 }
             }
-            if showing && !locked && clock>=0.97 && arrival>=0.96 {
+            if index==4 && showing && !locked && clock>=0.97 && arrival>=0.96 {
                 for (p,d) in deck.lips where p==new.bot {
                     let target=dropTarget(index,p,d,new.active)
                     if let to=target ?? dropTarget(index,p,d,!new.active) {
@@ -184,11 +201,6 @@ struct Chamber<Labels:View>:View {
             let start=old.cubes[i], end=new.cubes[i]
             if start==end { return 1 }
             if let flight=shot { return flight.travel(start,end,clock) }
-            let pushed=old.bot != new.bot && new.bot==start
-            if old.active && (12..<16).contains(index) && !pushed {
-                let t=new.drifting.contains(end) ? clock:clamp01(clock/contact)
-                return CGFloat(old.drifting.contains(start) ? t*(0.78+0.22*t):t*t)
-            }
             return motion.slide(clock,caught:deck.pads.contains(end))
         }
         let fractions=new.cubes.indices.map { travelFraction($0) }
@@ -204,13 +216,6 @@ struct Chamber<Labels:View>:View {
             brush.x=a.x+(b.x-a.x)*progress
             brush.y=a.y+(b.y-a.y)*progress+rise(p)
             let out=motion.ejected && shot != nil && room.tile(p)==" "
-            let wrapped=moving && index>=20 && index<28 && abs(start.x-p.x)+abs(start.y-p.y)>1
-            if wrapped {
-                let point=progress<0.5 ? a:b
-                brush.x=point.x
-                brush.y=point.y
-                brush.u=u*abs(2*progress-1)
-            }
             if !out && brush.u>0.01 { brush.contactShadow(camera) }
             if let flight=shot, moving {
                 if out {
@@ -233,7 +238,7 @@ struct Chamber<Labels:View>:View {
                 }
             }
             if brush.u<0.01 { brush.u=u; continue }
-            let docked=deck.pads.contains(p) && new.wantsSignal(p,room) && progress>=1
+            let docked=deck.pads.contains(p) && progress>=1
             brush.crate(camera,docked)
             brush.u=u
             if risk==p { brush.ring(ink(0xff443a),0.81+wave*0.1,-0.76,0.07) }
@@ -264,7 +269,13 @@ struct Chamber<Labels:View>:View {
         let travel=CGFloat(t)
         let distance=abs(old.bot.x-new.bot.x)+abs(old.bot.y-new.bot.y)
         let dropping=descending
-        let shifting=distance>1 && !dropping && index>=16
+        let orbiting=index>=32 && old.active && new.active && distance>0
+        let shifting=distance>1 && index>=12 && index<28
+        if (28..<32).contains(index) && showing && new.lastStep != Cell(0,0) {
+            brush.x=b.x
+            brush.y=b.y+altitude
+            brush.memory(camera,new.lastStep,new.active)
+        }
         let pushing=old.cubes != new.cubes && !dropping && (index<4 || old.cubes.contains(new.bot))
         let fall:CGFloat = missed != nil ? min(1,travel*3) : (dropping ? CGFloat(sin(t*Double.pi)):0)
         let forward:CGFloat = (b.x-a.x)/max(u,abs(b.x-a.x))
@@ -280,20 +291,40 @@ struct Chamber<Labels:View>:View {
         let kick=CGFloat(clamp01((clock-0.08)/0.92))
         let ground=recoil ? kick*(2-kick):travel
         let along:CGFloat = shifting ? (travel<0.5 ? 0:1):(dropping ? descent:ground)
-        let location=camera.fallPoint(old.bot,new.bot,along)
+        var location=camera.fallPoint(old.bot,new.bot,along)
+        if orbiting {
+            location=camera.quarterTurn(old.bot,new.bot,travel)
+        }
         brush.x=location.x
         brush.y=location.y+altitude
         if let d=missed {
             let tx=camera.a*CGFloat(d.x)+camera.b*CGFloat(d.y)
             let ty = -camera.b*CGFloat(d.x)+camera.a*CGFloat(d.y)
-            let gravity=CGFloat(clock)
+            var gravity=CGFloat(clock)
+            // A failed glide still travels to the last solid tile. A
+            // resonant misstep falls from the far copy of the mark.
+            if old.active && (8..<16).contains(index) {
+                let edge=earlyTarget(index,old,d)-d
+                if edge != old.bot {
+                    let end=camera.center(edge)
+                    let part=CGFloat(clamp01(clock/0.48))
+                    if index<12 {
+                        brush.x=a.x+(end.x-a.x)*part
+                        brush.y=a.y+(end.y-a.y)*part
+                    } else {
+                        if part>0.5 { brush.x=end.x; brush.y=end.y }
+                        brush.u=u*abs(2*part-1)
+                    }
+                    gravity=CGFloat(clamp01((clock-0.48)/0.52))
+                }
+            }
             brush.x += tx*u*min(1.7,gravity*2.7)
             brush.y += ty*camera.tilt*u*min(1.7,gravity*2.7) + gravity*gravity*size.height*0.78
-            brush.u=u*(1-gravity*gravity)
+            brush.u *= 1-gravity*gravity
             if brush.u>0.01 { brush.robot(new.active,pose) }
         } else if victory<=0 {
             let scale:CGFloat = shifting ? abs(2*travel-1):1
-            if shifting || (recoil && distance>1) {
+            if shifting || orbiting || (recoil && distance>1) {
                 let trail = CGFloat(sin(Double.pi*t))
                 brush.glow(ice,0,-0.6,1.8*trail,2.4*trail)
             }
@@ -317,6 +348,8 @@ struct Chamber<Labels:View>:View {
             let f=sin(t*Double.pi)
             context.fill(Path(CGRect(origin:.zero,size:size)),with:.color(ink(0xb10f0a,0.17*f)))
         }
+        brush.x=location.x
+        brush.y=location.y+altitude
         if pulse>0 { brush.ring(ice.opacity(1-t),0.6+CGFloat(t)*1.8,-0.2,0.05) }
         if victory>0 {
             if sequence.focus>0 {
@@ -355,7 +388,7 @@ struct Chamber<Labels:View>:View {
                         } else if abs(x)<=9 && abs(y)<12 && time>=motion.end {
                             // The amber bolt changes reach. It never initiates a drop.
                             let camera=Camera(geo.size,index,angle)
-                            for (lip,d) in decks[index].lips where lip==run.bot && !deckLocked(index,run) {
+                            for (lip,d) in decks[index].lips where index==4 && lip==run.bot && !deckLocked(index,run) {
                                 guard dropTarget(index,lip,d,run.active)==nil,
                                       let to=dropTarget(index,lip,d,!run.active) else { continue }
                                 let bolt=camera.fallPoint(lip,to,0.68)
