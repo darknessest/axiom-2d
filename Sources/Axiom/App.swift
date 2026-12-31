@@ -37,7 +37,9 @@ struct Console:View {
     @State var blocked:Cell?
     @State var lastBlock = 0.0
     @AppStorage("expandedCampaign") var expanded = false
-    var committed:Bool { (motion.miss != nil || motion.flight != nil) && now() < motion.end }
+    var committed:Bool {
+        return (motion.miss != nil || motion.flight != nil || isCliff(index)) && now()<motion.end
+    }
     var room:Room { rooms[index] }
     var done:Bool { run.won(room) }
     var accent:Color { room.scope == "Player" ? ice : room.scope == "Object" ? warm : violet }
@@ -163,12 +165,15 @@ struct Console:View {
     func turn(_ n:Int,_ offset:Double) { orbit.go(n,offset); message="" }
     func power(_ time:Double,_ width:CGFloat,_ center:CGFloat,_ bottom:CGFloat,_ amount:Double) -> some View {
         let pulse = motion.states.first?.active != run.active && !motion.states.isEmpty ? sin(clamp01((time-motion.start)/0.38)*Double.pi):0
+        let switchReach=isCliff(index) && !deckLocked(index,run) && vectors.contains { d in
+            dropTarget(index,run.bot,d,run.active)==nil && dropTarget(index,run.bot,d,!run.active) != nil
+        }
         let travel = max(0,width-60)
         let x = min(travel,max(0,(leftDock ? 0:travel)+powerDrag))
         return ZStack {
                 Circle().fill(run.active ? ink(0x135654):ink(0x252327))
-                Circle().stroke(run.active ? accent:paper.opacity(0.65),lineWidth:1.6)
-                Circle().stroke(accent.opacity(0.28+pulse*0.4),lineWidth:1)
+                Circle().stroke(switchReach ? warm:(run.active ? accent:paper.opacity(0.65)),lineWidth:switchReach ? 2.6:1.6)
+                Circle().stroke(switchReach ? warm.opacity(0.6+0.35*sin(time*5)):accent.opacity(0.28+pulse*0.4),lineWidth:1)
                     .frame(width:48,height:48)
                 Glyph(shape:"Power")
             }
@@ -203,7 +208,7 @@ struct Console:View {
             Text(room.title.uppercased()).font(.system(size:compact ? 20:28,weight:.heavy))
                 .lineLimit(1).minimumScaleFactor(0.55)
         }.frame(width:width)
-            .offset(y:CGFloat(14*(1-lift)-9*fade)-size.height/2+(compact ? 35:65))
+            .offset(y:CGFloat(14*(1-lift)-9*fade)-size.height/2+(compact || isCliff(index) ? 35:65))
             .opacity(lift*(1-fade))
             .allowsHitTesting(false)
     }
@@ -221,7 +226,7 @@ struct Console:View {
             Observatory(time:time,index:index,angle:orbit.angle(time),surge:sin(clamp01(victory/1.35)*Double.pi))
             Chamber(index:index,run:run,motion:current,angle:orbit.angle(time),time:time,entry:entry,
                     victory:victory,flash:message.isEmpty || blocked == nil ? 0:1-clamp01((time-lastBlock)/0.78),
-                    blocked:blocked,action:travel,turn:turn,step:{ move(orbit.direction($0)) }) {
+                    blocked:blocked,action:travel,changeReach:toggle,turn:turn,step:{ move(isCliff(index) ? $0:orbit.direction($0)) }) {
                 ifTitle(time,size)
             }.allowsHitTesting(!opening)
             roundKey("Chambers",{show(1)}).opacity(1-cover)

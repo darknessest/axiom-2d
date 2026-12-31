@@ -12,6 +12,7 @@ struct Chamber<Labels:View>:View {
     let flash:Double
     let blocked:Cell?
     let action:(Cell)->Void
+    let changeReach:()->Void
     let turn:(Int,Double)->Void
     let step:(Cell)->Void
     let captions:()->Labels
@@ -128,10 +129,6 @@ struct Chamber<Labels:View>:View {
                 brush.gate(powered)
                 brush.ring((powered ? ice:violet).opacity(0.7),0.54+wave*0.08,-0.25+wave*0.11,0.04)
             }
-            if cliffs && legal.contains(p) && tier(index,p)>tier(index,new.bot) {
-                brush.ring(ice,0.77+wave*0.08,-0.03,0.09)
-                brush.glow(ice,0,0,1.9,1.1)
-            }
             if showing && legal.contains(p) && p != new.bot && symbol != "E" && victory<=0 {
                 brush.dot(ice,0,0,0.25,0.15)
                 brush.ring(ice.opacity(0.55),0.24+wave*0.05,0,0.028)
@@ -142,7 +139,34 @@ struct Chamber<Labels:View>:View {
             return CGFloat((1-eased((arrival-delay)*1.45))*(1.5+delay*6))*u
         }
         let altitude=rise(new.bot)
-        for p in new.chips {
+        let descending=tier(index,new.bot) != tier(index,old.bot)
+        let collecting=descending ? clock>=0.84:clock>=0.8
+        let chips=collecting ? new.chips:old.chips
+        if cliffs {
+            let level=tier(index,new.bot)
+            let locked=deckLocked(index,new)
+            let wasLocked=deckLocked(index,old) && !descending
+            let retract=CGFloat(eased((clock-0.68)/0.31))
+            let lift=locked ? CGFloat(1):(wasLocked ? 1-retract:0)
+            for (p,d) in deck.lips where tier(index,p)==level {
+                let point=camera.center(p)
+                brush.x=point.x
+                brush.y=point.y+rise(p)
+                if lift>0 { brush.safetyRail(camera,d,lift) }
+                else if p != new.bot {
+                    brush.guardEdge(camera,d,ice.opacity(0.50),0.056)
+                }
+            }
+            if showing && !locked && clock>=0.97 && arrival>=0.96 {
+                for (p,d) in deck.lips where p==new.bot {
+                    let target=dropTarget(index,p,d,new.active)
+                    if let to=target ?? dropTarget(index,p,d,!new.active) {
+                        brush.guide(camera,p,to,target != nil,time)
+                    }
+                }
+            }
+        }
+        for p in chips {
             let pt=camera.center(p)
             brush.x=pt.x
             brush.y=pt.y+wave*u*0.12+rise(p)
@@ -239,7 +263,7 @@ struct Chamber<Labels:View>:View {
         let a=camera.center(old.bot), b=camera.center(new.bot)
         let travel=CGFloat(t)
         let distance=abs(old.bot.x-new.bot.x)+abs(old.bot.y-new.bot.y)
-        let dropping=tier(index,new.bot) != tier(index,old.bot)
+        let dropping=descending
         let shifting=distance>1 && !dropping && index>=16
         let pushing=old.cubes != new.cubes && !dropping && (index<4 || old.cubes.contains(new.bot))
         let ascent=CGFloat(eased((victory-0.18)/0.9))
@@ -257,10 +281,9 @@ struct Chamber<Labels:View>:View {
         let kick=CGFloat(clamp01((clock-0.08)/0.92))
         let ground=recoil ? kick*(2-kick):travel
         let along:CGFloat = shifting ? (travel<0.5 ? 0:1):(dropping ? descent:ground)
-        let heightDelta=CGFloat(tier(index,new.bot)-tier(index,old.bot))*4.8*camera.tilt*u
-        let fallDelay = heightDelta*along*(along-1)
-        brush.x=a.x+(b.x-a.x)*along
-        brush.y=a.y+(b.y-a.y)*along+altitude+fallDelay
+        let location=camera.fallPoint(old.bot,new.bot,along)
+        brush.x=location.x
+        brush.y=location.y+altitude
         if let d=missed {
             let tx=camera.a*CGFloat(d.x)+camera.b*CGFloat(d.y)
             let ty = -camera.b*CGFloat(d.x)+camera.a*CGFloat(d.y)
@@ -281,13 +304,14 @@ struct Chamber<Labels:View>:View {
             if brush.u>0.01 { brush.robot(new.active,pose) }
         }
         brush.u=u
-        if old.chips.count>new.chips.count {
+        if old.chips.count>new.chips.count && collecting {
+            let burst=CGFloat(clamp01((clock-(descending ? 0.84:0.80))/(descending ? 0.16:0.20)))
             brush.x=b.x
             brush.y=b.y
             for k in 0..<7 {
                 let theta=Double(k)*2*Double.pi/7
-                let r = CGFloat(t)*1.24
-                let w = CGFloat(1-t)*0.24
+                let r = burst*1.24
+                let w = (1-burst)*0.24
                 brush.dot(warm,r*CGFloat(cos(theta)),-0.62-r+r*CGFloat(sin(theta)),w,w)
             }
         }
@@ -334,11 +358,15 @@ struct Chamber<Labels:View>:View {
                 .gesture(DragGesture(minimumDistance:0)
                     .updating($drag) { value,state,_ in
                         let delta=value.translation
-                        state=abs(delta.width)>abs(delta.height)*2.8 ? delta.width:0
+                        state = !isCliff(index) && abs(delta.width)>abs(delta.height)*2.8 ? delta.width:0
                     }
                     .onEnded { v in
                         let x=v.translation.width
                         let y=v.translation.height
+                        if isCliff(index) && (abs(x)>9 || abs(y)>=12) {
+                            if let d=cliffSwipe(index,run,Double(x),Double(y)) { step(d) }
+                            return
+                        }
                         if abs(y)>=13 && abs(x)<=abs(y)*2.8 {
                             if y<0 { step(x<0 ? Cell(-1,0):Cell(0,-1)) }
                             else { step(x<0 ? Cell(0,1):Cell(1,0)) }
@@ -347,6 +375,18 @@ struct Chamber<Labels:View>:View {
                             turn(n,Double(x)*0.009)
                         } else if abs(v.translation.height)<12 {
                             let camera=Camera(geo.size,index,angle)
+                            if isCliff(index) && !deckLocked(index,run) && time>=motion.end {
+                                for (lip,d) in decks[index].lips where lip==run.bot {
+                                    guard dropTarget(index,lip,d,run.active)==nil,
+                                          let to=dropTarget(index,lip,d,!run.active) else { continue }
+                                    let bolt=camera.fallPoint(lip,to,0.68)
+                                    let radius=max(22,camera.unit*0.4)
+                                    if abs(v.location.x-bolt.x)<radius && abs(v.location.y-bolt.y)<radius {
+                                        changeReach()
+                                        return
+                                    }
+                                }
+                            }
                             let p=camera.pick(v.location,run)
                             if p.inside || isCliff(index) { action(p) }
                         }

@@ -108,12 +108,53 @@
         guard case .fell=stepResult(20,seam,west) else { fatalError("closed rim") }
         seam.active=true
         precondition(advance(20,seam,west).bot==Cell(6,3))
+        // Free Fall locks only the departure lips of unfinished decks.
+        var shaft=Run(rooms[4])
+        precondition(cliffSwipe(4,shaft,0,60)==nil)
+        shaft.active=true
+        guard case .blocked=stepResult(4,shaft,south) else { fatalError("skipped crystal") }
+        shaft=advance(4,advance(4,shaft,east),east)
+        precondition(!deckLocked(4,shaft))
+        let landingPad=Cell(4,4)
+        precondition(landing(4,shaft,south) == .drop(landingPad))
+        precondition(route(4,shaft,landingPad)==[south])
+        precondition(route(4,shaft,Cell(3,4))==[west])
+        shaft.active=false
+        precondition(cliffSwipe(4,shaft,0,60)==nil)
+        guard case .fell=stepResult(4,shaft,south) else { fatalError("short stride reached the far deck") }
+        for i in 4...7 {
+            let r=rooms[i]
+            var state=Run(r)
+            state.chips=[]
+            for x in 0..<7 {
+                for y in 0..<7 where r.open(Cell(x,y)) {
+                    state.bot=Cell(x,y)
+                    for d in vectors where launchEdge(i,state.bot,d) {
+                        for active in [true,false] {
+                            state.active=active
+                            if let pad=dropTarget(i,state.bot,d,active) {
+                                precondition(tier(i,pad)==tier(i,state.bot)+1)
+                                precondition(route(i,state,pad)==[d])
+                                precondition(cliffSwipe(i,state,0,60)==d)
+                                let dx=Double(d.x-d.y)*48
+                                precondition(cliffSwipe(i,state,dx,32)==d)
+                                precondition(cliffSwipe(i,state,120,0)==nil)
+                                precondition(cliffSwipe(i,state,-120,18)==nil)
+                            } else {
+                                guard case .fell=stepResult(i,state,d) else { fatalError(r.title) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         // Check every exposed floor edge in every room with the power off.
         for i in rooms.indices {
             let r=rooms[i]
             var sample=Run(r)
             var sealed=0, exposedEdges=0
             sample.cubes=[]
+            sample.chips=[]
             for x in 0..<7 {
                 for y in 0..<7 where r.open(Cell(x,y)) {
                     sample.bot=Cell(x,y)

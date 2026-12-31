@@ -23,6 +23,7 @@ def solve(i,allow=True):
         for step,(dx,dy) in zip('LRUD',[(-1,0),(1,0),(0,-1),(0,1)]):
             dst=lambda n:(p[0]+dx*n,p[1]+dy*n)
             gap=board.get(dst(1),' ')==' '
+            if gap and any(z(*chip)==z(*p) for chip in chips):continue
             out=dst((3 if on else 2) if gap else 1)
             if board.get(out,' ') not in ' #' and z(*out)==z(*p)+gap:
                 q.append((out,chips-{out},on,seq+step))

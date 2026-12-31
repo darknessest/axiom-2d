@@ -161,8 +161,13 @@ func route(_ index:Int, _ state:Run, _ target:Cell) -> [Cell] {
                 return [d]
             }
             if next.cubes != current.cubes || seen.contains(next.bot) { continue }
+            // Floor taps can take us to the lip, but a descent needs its
+            // own gesture once the player can see the trajectory.
+            if tier(index,current.bot) != tier(index,next.bot) {
+                if next.bot == target { return path }
+                continue
+            }
             if next.bot == target { return path+[d] }
-            if tier(index,current.bot) != tier(index,next.bot) { continue }
             seen.insert(next.bot)
             queue.append((next,path+[d]))
         }
@@ -184,6 +189,9 @@ func obstruction(_ index:Int,_ state:Run,_ direction:Cell?,_ tap:Cell?) -> Obstr
     let d=direction ?? Cell(0,0)
     let p=direction == nil ? (tap ?? start):stepTarget(index,state,d)
     let symbol=room.tile(p)
+    if deckLocked(index,state) && (launchEdge(index,start,d) || tier(index,p)>tier(index,start)) {
+        return Obstruction(start,"Collect the gold on this deck to lower the amber rail.")
+    }
     if room.field(start,d) { return Obstruction(start,"A containment field seals this edge.") }
     if room.wall(p) && !state.rubble.contains(p) {
         if symbol=="%" { return Obstruction(p,"A launched cube can break this cracked panel.") }

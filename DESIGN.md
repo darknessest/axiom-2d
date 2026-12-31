@@ -6,15 +6,21 @@ Axiom uses a turn-based grid with finite launch energy, momentum transfer and ac
 
 ## How to play
 
-Tap a tile to walk along a clear route. Tap an adjacent cube to push. Drag horizontally to rotate the room. Swipe diagonally to take one step. The direction follows the slopes of the floor even after a turn. Restart restores the starting angle used in hints. Use diagonal swipes near edges or when a tide is running. Mint dots show possible robot landing positions. A long tap route stops if the chamber is solved. Open the upper-left menu for undo, restart and the native sound and haptic controls. Undo works one step at a time, including each step of a tap route and each power change.
+Tap a tile to walk along a clear route. Tap an adjacent cube to push. Drag horizontally to rotate the room outside Free Fall. Swipe diagonally to take one step. The direction follows the slopes of the floor even after a turn. Restart restores the starting angle used in hints. Use diagonal swipes near edges or when a tide is running. Mint dots show possible robot landing positions. A long tap route stops if the chamber is solved. Open the upper-left menu for undo, restart and the native sound and haptic controls. Undo works one step at a time, including each step of a tap route and each power change.
 
-Blue curtains between steel emitters hold the robot and flying cargo on the deck. They also absorb recoil. Unguarded edges allow a fall. The robot's red edge lights follow the selected power. Mint dots mark safe destinations, including a safe skip over a gap or a crossing through an active seam. Empty space ignores taps. Swipe to commit to a step. An adjacent cube tap commits to a push, including its recoil. A fall restarts the chamber and clears its undo history.
+Blue curtains between steel emitters hold the robot and flying cargo on the deck. They also absorb recoil. Unguarded edges allow a fall. The robot's red edge lights follow the selected power. Mint dots mark safe destinations, including a safe skip over a gap or a crossing through an active seam. Empty space ignores taps. Swipe to commit to a step. An adjacent cube tap commits to a push, including its recoil. Missing a landing restarts the chamber and clears its undo history.
 
 ### Reciprocity
 
 * With a ribbed steel wall directly behind the robot, a push launches a cube. Gold brackets show the stopping tile. Red warns of a loss. A shot starts with five tiles of range. Breaking a cracked panel or hitting a cube costs an extra tile. The first cube stops at contact and the next carries the remaining momentum. A shot can clear a single gap. Gold magnets stop the cube early, and friction can leave it on ordinary steel. A lost cube restarts the room.
 * Without steel or a field behind it, an ordinary push kicks the robot backward. Recoil can clear one gap onto a safe tile. A red ring on the cube warns of a fatal kick.
 * Follow Through replaces both moves with a one-tile push. The robot walks into the cube’s old spot. Undoing a successful shot also restores broken barriers.
+
+### Free Fall
+
+Collect every crystal on your current deck to lower its amber rails. Walk to a lit edge and follow the dotted path. A mint ring marks a safe landing. Tap the ring or swipe straight down to descend. Diagonal swipes select individual edges. An amber bolt on the path means the other reach would land safely. Tap the amber bolt or the power button to change reach. A normal fall travels two tiles horizontally and Air stride travels three.
+
+A floor tap can take you to the lip. The drop itself takes a separate gesture. The camera stays fixed in rooms 05–08. Every drop goes down the screen, and a horizontal drag leaves the view alone. A miss at an exposed edge still restarts the chamber.
 
 ### Other rooms
 

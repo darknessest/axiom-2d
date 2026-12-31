@@ -6,22 +6,29 @@ struct FlightDeck {
     var floor:[Cell] = []
     var pads:[Cell] = []
     var fields:[(Cell,Cell)] = []
+    var lips:[(Cell,Cell)] = []
     var exit = Cell(0,0)
-    init(_ room:Room) {
+    init(_ index:Int) {
+        let room=rooms[index]
         for y in 0...6 {
             for x in 0...6 {
                 let p = Cell(x,y)
                 if room.tile(p) == " " { continue }
                 points.append(p)
                 for d in vectors where room.field(p,d) { fields.append((p,d)) }
-                if room.open(p) { floor.append(p) }
+                if room.open(p) {
+                    floor.append(p)
+                    if isCliff(index) {
+                        for d in vectors where launchEdge(index,p,d) { lips.append((p,d)) }
+                    }
+                }
                 if room.tile(p) == "E" { exit = p }
                 if "TN*".contains(room.tile(p)) { pads.append(p) }
             }
         }
     }
 }
-let decks = rooms.map { FlightDeck($0) }
+let decks = rooms.indices.map { FlightDeck($0) }
 
 
 // Orthographic camera. Unit vectors are the projected local tile axes.
@@ -35,15 +42,30 @@ struct Camera {
     var tilt:CGFloat
     let floorLimit:CGFloat
     var depth:[Cell]
+    // Constant projected height for each deck. At the fixed heading
+    // adjacent decks never overlap, including in landscape.
+    static let deckHeight:CGFloat=3.95
+    // Project the same constant-velocity horizontal motion and accelerating
+    // vertical fall for the instrument trace, robot and reverse playback.
+    func fallPoint(_ from:Cell,_ to:Cell,_ t:CGFloat) -> CGPoint {
+        let start=center(from), end=center(to)
+        let h=CGFloat(tier(index,to)-tier(index,from))*Self.deckHeight*unit
+        let gravity=h>0 ? t*t:1-(1-t)*(1-t)
+        return CGPoint(x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y-h)*t+h*gravity)
+    }
     init(_ size:CGSize,_ index:Int,_ theta:Double) {
         self.index=index
-        let c = CGFloat(cos(theta)), s = CGFloat(sin(theta))
+        let heading=isCliff(index) ? 0:theta
+        let c = CGFloat(cos(heading)), s = CGFloat(sin(heading))
         let ax = c-s, bx = -c-s
         var left:CGFloat = 100, right:CGFloat = -100, back:CGFloat = 100, front:CGFloat = -100
         let cells = decks[index].points
+        let wide=size.width>size.height
+        let slope:CGFloat=wide ? 0.53:0.63
+        tilt=slope
         for p in cells {
             let x = ax*CGFloat(p.x)+bx*CGFloat(p.y)
-            let y = -bx*CGFloat(p.x)+ax*CGFloat(p.y)+CGFloat(tier(index,p))*4.8
+            let y = -bx*CGFloat(p.x)+ax*CGFloat(p.y)+CGFloat(tier(index,p))*Self.deckHeight/slope
             left = min(left,x)
             right = max(right,x)
             back = min(back,y)
@@ -54,10 +76,8 @@ struct Camera {
             let dz = -bx*CGFloat(l.x-r.x)+ax*CGFloat(l.y-r.y)
             return dz < 0
         }
-        let wide=size.width>size.height
         let viewWidth=max(100,size.width-(wide ? 94:0))
         let viewHeight=max(100,size.height-(wide ? 24:80))
-        tilt = wide ? 0.53:0.63
         let w = max(9.8,right-left+2.55)
         // Allow for the robot above the rear tile and the support below the front tile.
         let h = (front-back)*tilt+6.6
@@ -70,9 +90,18 @@ struct Camera {
     }
     func center(_ p:Cell) -> CGPoint {
         let x=CGFloat(p.x), y=CGFloat(p.y)
-        return CGPoint(x:cx+unit*(a*x+b*y),y:cy+unit*tilt*(-b*x+a*y+CGFloat(tier(index,p))*4.8))
+        return CGPoint(x:cx+unit*(a*x+b*y),y:cy+unit*(tilt*(-b*x+a*y)+CGFloat(tier(index,p))*Self.deckHeight))
     }
     func pick(_ pt:CGPoint, _ run:Run) -> Cell {
+        // The landing instrument is drawn on top, even when the facade
+        // of a nearer wall projects into its tappable area.
+        if isCliff(index) && !deckLocked(index,run) {
+            for d in vectors {
+                guard let target=dropTarget(index,run.bot,d,run.active) else { continue }
+                let v=center(target)
+                if abs(pt.x-v.x)+abs(pt.y-v.y)/tilt < unit*0.94 { return target }
+            }
+        }
         // The top of a raised wall projects above its footprint.
         // Match taps on the raised face before projecting onto the floor.
         for p in depth.reversed() where rooms[index].wall(p) && !run.rubble.contains(p) {
@@ -84,9 +113,8 @@ struct Camera {
                 let v=center(p)
                 if abs(pt.x-v.x)+abs(pt.y-v.y)/tilt < unit*1.04 { return p }
             }
-            let v=center(run.bot)
-            let x=(pt.x-v.x)/unit, y=(pt.y-v.y)/(unit*tilt)
-            return run.bot+Cell(Int(((a*x-b*y)/2).rounded()),Int(((b*x+a*y)/2).rounded()))
+            // A tap in the vertical gap has no floor coordinate.
+            return run.bot
         }
         for p in run.cubes {
             let pos = center(p)
@@ -130,8 +158,8 @@ extension Painter {
         let nominal:CGFloat = isCliff(camera.index) ? 0.62+CGFloat(id)*0.2 : CGFloat(id)*0.45+1.25
         let height=min(nominal,max(0.42,room-1.6))
         let rim = live ? ice : ink(0xe92c20)
-        if id==2 || id==4 {
-            let taper:CGFloat=isCliff(camera.index) ? 0.16:0.27
+        if !isCliff(camera.index) && (id==2 || id==4) {
+            let taper:CGFloat=0.27
             let shaft=min(4.5,max(0.6,room-height-0.95))
             slab(camera.corners(taper),height+0.4,shaft,ink(0x302829),ink(0x201c1f),ink(0x130f12))
             line(rim.opacity(0.4),0.018,taper,height+0.5,taper,height+shaft+0.28)
@@ -267,5 +295,54 @@ extension Painter {
             line(ink(0xc1ecff),0.044,a,b-h*0.25,a,b-h)
             glow(energy,a,b-h,0.33,0.38)
         }
+    }
+}
+
+extension Painter {
+    func safetyRail(_ camera:Camera,_ direction:Cell,_ lift:CGFloat) {
+        let nx=camera.a*CGFloat(direction.x)+camera.b*CGFloat(direction.y)
+        let ny = -camera.b*CGFloat(direction.x)+camera.a*CGFloat(direction.y)
+        let x=0.48*nx, y=0.48*ny*camera.tilt
+        let dx=0.44*ny, dy=0.44*nx*camera.tilt
+        let h=0.47*lift
+        for sign:CGFloat in [-1,1] {
+            let px=x+dx*sign, py=y-dy*sign
+            line(night,0.115,px,py,px,py-h)
+        }
+        line(night,0.18,x-dx,y+dy-h,x+dx,y-dy-h)
+        for k in -2...2 {
+            let a=CGFloat(k)*0.4
+            line(warm,0.103,x+dx*(a-0.135),y-dy*(a-0.135)-h,x+dx*(a+0.135),y-dy*(a+0.135)-h)
+        }
+    }
+
+    func guide(_ camera:Camera,_ from:Cell,_ to:Cell,_ ready:Bool,_ time:Double) {
+        let light=ready ? ice:warm
+        let sweep=CGFloat((time*0.82).truncatingRemainder(dividingBy:1))
+        var mark=self
+        for i in 2...9 {
+            let t=CGFloat(i)/10
+            let point=camera.fallPoint(from,to,t)
+            mark.x=point.x
+            mark.y=point.y
+            let size:CGFloat=0.092+max(0,1-abs(sweep-t)*6)*0.09
+            mark.dot(night.opacity(0.7),0,0,size+0.05,size+0.05)
+            mark.dot(light,0,0,size,size)
+        }
+        if !ready {
+            let at=camera.fallPoint(from,to,0.68)
+            mark.x=at.x
+            mark.y=at.y
+            mark.u=max(u,27)
+            mark.dot(night,0,0,0.69,0.69)
+            mark.poly(warm,0.07,-0.27,-0.17,0.04,-0.026,0.04,-0.08,0.27,0.18,-0.05,0.03,-0.05)
+        }
+        let target=camera.center(to)
+        mark.x=target.x
+        mark.y=target.y
+        mark.u=u
+        mark.ring(night.opacity(0.8),0.66,-0.04,0.129)
+        mark.ring(light,0.66,-0.04,0.069)
+        if ready { mark.ring(ice.opacity(Double(1-sweep)),0.66+sweep*0.32,-0.04,0.048) }
     }
 }

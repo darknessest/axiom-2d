@@ -35,7 +35,11 @@ extension Console {
         VStack(alignment:.leading,spacing:19) {
             Text(room.law).font(.title2).bold().foregroundColor(accent)
             Text(room.tip).font(.body)
-            Text("Tap to walk or push. Swipe diagonally to step. Drag sideways to rotate.")
+            if isCliff(index) {
+                Text("The view stays fixed. Swipe diagonally to walk. Swipe down or tap the mint ring to drop. An amber bolt means change reach.")
+            } else {
+                Text("Tap to walk or push. Swipe diagonally to step. Drag sideways to rotate.")
+            }
             Text("Tap the bolt for power. Drag it to swap sides.")
             Text("Blue fields hold. Open edges drop away.")
             if index<4 { Text("Steel braces a launch. Cracked concrete breaks.") }
