@@ -4,6 +4,19 @@ func now() -> Double { Date().timeIntervalSince1970 }
 func clamp01(_ x:Double) -> Double { min(1,max(0,x)) }
 func eased(_ x:Double) -> Double { let a = clamp01(x); return a*a*(3-2*a) }
 
+// The final footfall is time zero, even on a queued multi-tile walk.
+// These same two mechanical stops drive the physical feedback on iOS.
+struct Extraction {
+    static let lock = 0.26
+    static let release = 0.98
+    let age:Double
+    var rails:Double { eased(age/Self.lock)-eased((age-Self.release)/0.42) }
+    var scan:Double { eased((age-Self.lock-0.04)/0.63) }
+    var discharge:Double { eased((age-Self.release)/0.41) }
+    var focus:Double { eased(age/0.28)-eased((age-Self.release)/0.55) }
+    var next:Double { eased((age-Self.release-0.18)/0.34) }
+}
+
 // One snapshot per tile. The same sequence drives walking, pushes and reverse motion.
 struct Motion {
     var states:[Run] = []
@@ -212,6 +225,39 @@ extension Motion {
                 }
             }
         }
+        if miss == nil && !ejected && states.count>1 && states.last?.won(room)==true {
+            let arrival=duration*Double(states.count-1)
+            result.append(Contact(cue:.clamp,delay:arrival+Extraction.lock,weight:0.64))
+            result.append(Contact(cue:.shield,delay:arrival+Extraction.release,weight:0.93))
+        }
         return result
+    }
+}
+
+// A pickup can outlive its step, including during a tap-to-walk route.
+struct CrystalTransfer {
+    let source:Cell
+    let slot:Int
+    let start:Double
+    static let duration=0.43
+    var end:Double { start+Self.duration }
+    static func pickup(_ falling:Bool) -> Double { falling ? 0.84:0.80 }
+    static func offset(_ slot:Int,_ count:Int) -> CGFloat {
+        (CGFloat(slot)-CGFloat(count-1)*0.5)*0.32
+    }
+}
+
+extension Motion {
+    func transfers(_ index:Int,_ count:Int) -> [CrystalTransfer] {
+        var signals:[CrystalTransfer]=[]
+        for (i,pair) in zip(states,states.dropFirst()).enumerated() {
+            let (a,b)=pair
+            guard a.chips.count>b.chips.count else { continue }
+            let drop=tier(index,a.bot) != tier(index,b.bot)
+            let phase=CrystalTransfer.pickup(drop)
+            signals.append(CrystalTransfer(source:b.bot,slot:count-a.chips.count,
+                                           start:start+(Double(i)+phase)*duration))
+        }
+        return signals
     }
 }

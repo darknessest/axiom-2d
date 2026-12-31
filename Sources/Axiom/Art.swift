@@ -36,35 +36,50 @@ struct Painter {
             dot(color.opacity(0.085),a,b,w*k,h*k)
         }
     }
-    func diamond(_ c:Color,_ w:CGFloat,_ z:CGFloat) {
-        let h = w*0.55
-        poly(c,-w,z,0,z-h,w,z,0,z+h)
+    func floorPaint(_ camera:Camera,_ color:Color,_ scale:CGFloat) {
+        slab(camera.corners(scale),0,0,color,color,color)
     }
-    func block(_ w:CGFloat,_ z:CGFloat,_ height:CGFloat,_ top:Color,_ left:Color,_ right:Color) {
-        let h = w*0.55
-        poly(left,-w,z,0,z+h,0,z+h+height,-w,z+height)
-        poly(right,0,z+h,w,z,w,z+height,0,z+h+height)
-        diamond(top,w,z)
+    func hazard(_ camera:Camera) {
+        floorPaint(camera,ink(0x482840),0.85)
+        // Paint both strokes in the tile plane, including their width.
+        // Screen-space line widths would jump at a grazing angle.
+        for axis in [Cell(1,0),Cell(0,1)] {
+            let dx=camera.a*CGFloat(axis.x)+camera.b*CGFloat(axis.y)
+            let dy=camera.a*CGFloat(axis.y)-camera.b*CGFloat(axis.x)
+            let a=dx*0.36, b=dy*camera.tilt*0.36
+            let l=dy*0.073, h=dx*camera.tilt*0.073
+            poly(ink(0xff7c86),-a-l,-b+h,a-l,b+h,a+l,b-h,-a+l,-b-h)
+        }
     }
-    func socket(_ full:Bool) {
+    func socket(_ camera:Camera,_ full:Bool) {
         let c=full ? ice:warm
-        diamond(ink(0x282728),0.94,0)
-        diamond(c,0.84,0)
-        diamond(ink(0x544736),0.735,0)
-        diamond(ink(0x292a28),0.57,0)
+        floorPaint(camera,ink(0x282728),0.94)
+        floorPaint(camera,c,0.84)
+        floorPaint(camera,ink(0x544736),0.735)
+        floorPaint(camera,ink(0x292a28),0.57)
         ring(c,0.303,0,0.053)
-        for side:CGFloat in [-1,1] {
-            line(c,0.066,side*0.68,0,side*0.40,0)
-            line(c,0.048,0,side*0.37,0,side*0.22)
+        for corner in camera.corners(1) {
+            line(c,0.055,corner.x*0.68,corner.y*0.68,corner.x*0.40,corner.y*0.40)
         }
         glow(c,0,0,1.52,0.85)
+    }
+    func contactShadow(_ camera:Camera) {
+        // Nest projected footprints under the base. Offset the penumbra
+        // slightly away from the screen-left key light.
+        var shadow=self
+        let shade=ink(0x0b0c10,0.18)
+        for k:CGFloat in [1,0.6,0.25] {
+            shadow.x=x+u*0.058*k
+            shadow.y=y+u*(0.024+0.070*k)
+            shadow.slab(camera.corners(0.76+0.113*k),0,0,shade,shade,shade)
+        }
     }
     func crate(_ camera:Camera,_ full:Bool) {
         let light=full ? ice:ink(0xffba52)
         let dark=ink(0x141719), metal=ink(0x4c5050)
         let paint=full ? ink(0x35736c):ink(0xbb681e)
         let pts=camera.corners(0.745)
-        slab(pts,-0.83,0.84,ink(0xb7b5a7),metal,ink(0x2d3031))
+        slab(pts,-0.83,0.84,ink(0xb7b5a7),metal,metal)
         slab(camera.corners(0.685),-0.842,0,dark,dark,dark)
         slab(camera.corners(0.605),-0.85,0,paint,dark,dark)
         slab(camera.corners(0.44),-0.86,0,light,dark,dark)
@@ -74,45 +89,185 @@ struct Painter {
             let a=pts[i], b=pts[(i+1)%4]
             let dx=b.x-a.x,dy=b.y-a.y
             dot(ink(0xece7cc),a.x*0.82,a.y*0.82-0.865,0.06,0.05)
-            if a.x<=b.x { continue }
+            if a.x-b.x<0.003 { continue }
             // Recessed powder-coated side panels and load-bearing rails.
-            let lit=a.y>b.y
+            // The projected edge gives the horizontal component of the
+            // face normal. Keep a fixed key light as the room rotates.
+            let shade=clamp01(0.5+Double(dy/(camera.tilt*0.745))*0.354)
             func panel(_ color:Color,_ inset:CGFloat,_ top:CGFloat,_ bottom:CGFloat) {
                 let x=a.x+dx*inset,y=a.y+dy*inset
                 let l=b.x-dx*inset,r=b.y-dy*inset
                 poly(color,x,y-top,l,r-top,l,r-bottom,x,y-bottom)
             }
             panel(dark,0.062,0.782,0.067)
-            panel(lit ? paint:paint.opacity(0.69),0.125,0.658,0.138)
+            panel(paint,0.125,0.658,0.138)
             panel(light,0.128,0.72,0.641)
             panel(dark,0.3,0.55,0.40)
             panel(ink(0x989685),0.335,0.54,0.50)
             panel(dark.opacity(0.53),0.125,0.235,0.179)
-            line(lit ? ink(0xe7d9bb):ink(0x82766c),0.026,a.x,a.y-0.824,b.x,b.y-0.824)
+            line(ink(0xe7d9bb),0.026,a.x,a.y-0.824,b.x,b.y-0.824)
             for k:CGFloat in [0.09,0.91] {
                 let x=a.x+dx*k, y=a.y+dy*k
                 line(metal,0.058,x,y-0.768,x,y-0.07)
                 line(ink(0xbfb8a6),0.036,x,y-0.755,x,y-0.66)
             }
+            panel(ink(0x050c13,0.47*shade),0,0.84,-0.01)
         }
         glow(light,0,-0.86,1.24,0.65)
     }
-    func gate(_ powered:Bool) {
-        let light=powered ? ice:violet
-        let steel=ink(0x282a31)
-        block(0.87,-0.1,0.16,ink(0xb2b0a7),ink(0x48484c),steel)
-        diamond(steel,0.77,-0.1)
-        ring(light,0.50,-0.12,0.065)
-        ring(ink(0x080a0c),0.36,-0.12,0.088)
-        for side:CGFloat in [-1,1] {
-            let k=side*0.55
-            line(steel,0.115,k,-0.12,k,-1.23)
-            line(ink(0x868883),0.044,k-0.031,-0.15,k-0.031,-1.20)
-            line(light,0.046,k-side*0.056,-0.16,k-side*0.056,-1.16)
-            poly(light,0,-1.20,side*0.258,-1.0,side*0.258,-0.90,0,-1.095)
+    // The annular deck stays flush with the floor. The two telescoping
+    // columns frame a walkable opening, even at quarter turns.
+    func gate(_ powered:Bool,_ time:Double,_ sequence:Extraction,_ slots:Int,_ loaded:Int) {
+        let c=powered ? ice:violet
+        let steel=ink(0x393e41), graphite=ink(0x101419), trim=ink(0xc5c4ba)
+        let ready=sequence.age<=0
+        let lift=CGFloat(sequence.rails)
+        let breath=CGFloat(sin(time*2.7))
+        let top:CGFloat = -1.32-0.96*lift+0.79*CGFloat(sequence.discharge)
+        dot(graphite,0,0.015,1.56,0.85)
+        dot(steel,0,-0.05,1.53,0.82)
+        ring(trim,0.72,-0.07,0.043)
+        dot(graphite,0,-0.08,1.35,0.72)
+        ring(c,0.56,-0.08,powered ? 0.079:0.042)
+        // The segmented iris opens as the rails rise.
+        let bore=0.15+0.27*lift
+        for i in 0..<8 {
+            let a=CGFloat(i)*CGFloat.pi/4+0.48*lift
+            let b=a+0.71
+            let color=i%2==0 ? ink(0x596062):ink(0x3e4547)
+            poly(color,0.49*cos(a),0.26*sin(a)-0.08,0.49*cos(b),0.26*sin(b)-0.08,
+                 bore*cos(b+0.48),bore*0.53*sin(b+0.48)-0.08,
+                 bore*cos(a+0.48),bore*0.53*sin(a+0.48)-0.08)
         }
-        poly(light.opacity(powered ? 0.26:0.11),-0.48,-0.115,0.48,-0.115,0.48,-1.16,-0.48,-1.16)
-        glow(light,0,-0.65,1.62,2.38)
+        ring(c.opacity(powered ? 0.92:0.45),bore,-0.08,0.035)
+        for side:CGFloat in [-1,1] {
+            let x=side*0.666
+            line(graphite,0.18,x,-0.055,x,top)
+            line(ink(0x898e8d),0.066,x-0.027,-0.08,x-0.027,top)
+            line(c,0.044,x-side*0.064,-0.10,x-side*0.064,top)
+            plate(graphite,x,top,0.24,0.29,0.04)
+            plate(steel,x,top-0.02,0.185,0.20,0.032)
+            line(trim,0.035,x-0.082,top-0.10,x+0.062,top-0.10)
+            line(c,0.067,x-0.067,top+0.03,x+0.067,top+0.03)
+            plate(graphite,x,-0.18,0.265,0.42,0.054)
+            plate(steel,x,-0.22,0.20,0.28,0.032)
+            line(trim,0.032,x-0.08,-0.36,x+0.07,-0.36)
+            line(c,0.07,x-0.075,-0.14,x+0.075,-0.14)
+        }
+        if ready {
+            let y=top+0.14+breath*0.057
+            let opacity=powered ? 0.21:0.07
+            poly(c.opacity(opacity),-0.53,-0.09,0.53,-0.09,0.36,y,-0.36,y)
+            for i in 0..<(powered ? 2:1) {
+                let h=y+CGFloat(i)*0.245
+                let color=c.opacity(i==0 ? 1:0.63)
+                poly(color,-0.28,h+0.17,0,h,0.28,h+0.17,0.28,h+0.28,0,h+0.11,-0.28,h+0.28)
+            }
+            glow(c.opacity(powered ? 0.85:0.38),0,y+0.16,1.24,0.92)
+            for i in 0..<slots {
+                crystalLamp(CrystalTransfer.offset(i,slots),-0.50,i<loaded)
+            }
+            if powered && slots==0 {
+                let wave=CGFloat((time*0.82).truncatingRemainder(dividingBy:1))
+                ring(c.opacity(Double(1-wave)*0.8),0.51-0.16*wave,-0.09-0.63*wave,0.037)
+            }
+        }
+        glow(c,0,-0.045,1.62,0.75)
+    }
+
+    func crystalLamp(_ x:CGFloat,_ y:CGFloat,_ filled:Bool) {
+        poly(night,x,y-0.203,x+0.157,y,x,y+0.203,x-0.157,y)
+        poly(warm,x,y-0.162,x+0.12,y,x,y+0.162,x-0.12,y)
+        if filled { glow(warm,x,y,0.53,0.63) }
+        else { poly(night,x,y-0.089,x+0.061,y,x,y+0.089,x-0.061,y) }
+    }
+    func signal(_ transfer:CrystalTransfer,_ camera:Camera,_ deck:FlightDeck,_ time:Double) {
+        let age=time-transfer.start
+        guard age>=0 && age<CrystalTransfer.duration+0.20 else { return }
+        let from=camera.center(transfer.source), to=camera.center(deck.exit)
+        let dx=CrystalTransfer.offset(transfer.slot,deck.crystals)
+        var mark=self
+        let travel=age/CrystalTransfer.duration
+        for i in (0...4).reversed() {
+            let t=travel-Double(i)*0.041
+            guard t>=0 && t<=1 else { continue }
+            let f=CGFloat(eased(t))
+            mark.x=from.x+(to.x+dx*u-from.x)*f
+            mark.y=from.y+(to.y-from.y)*f-u*(0.5+sin(CGFloat.pi*f)*1.12)
+            if i==0 { mark.crystalLamp(0,0,true) }
+            else {
+                let w=CGFloat(5-i)*0.033
+                mark.dot(warm.opacity(0.8),0,0,w,w)
+            }
+        }
+        if travel>=1 {
+            mark.x=to.x+dx*u
+            mark.y=to.y-u*0.50
+            let f=eased((age-CrystalTransfer.duration)/0.20)
+            mark.glow(warm.opacity(1-f),0,0,1.66,1.48)
+        }
+    }
+    // Slice the robot at the scanner's actual height. One continuous
+    // drawing keeps the pose, visor and feet registered to the deck.
+    func extract(_ active:Bool,_ pose:Stance,_ sequence:Extraction) {
+        let age=sequence.age
+        let scan=CGFloat(sequence.scan)
+        let z:CGFloat = -2.07+scan*2.12
+        let power=sequence.rails
+        let charge=eased((age-0.18)/0.15)
+        let white=ink(0xe4fffb)
+        let headroom=max(2.4,y/u)
+        if power>0 {
+            poly(ice.opacity(power*0.19),-0.58,0,0.58,0,0.58,-2.14,-0.58,-2.14)
+        }
+        if scan<1 {
+            var subject=self
+            if scan>0 {
+                let frame=CGRect(x:x-u,y:y+z*u,width:u*2,height:(0.1-z)*u)
+                subject.ctx.clip(to:Path(frame))
+            }
+            subject.robot(active,pose)
+        }
+        if age<Extraction.release && charge>0 {
+            // Light streams off the moving cut in parallel, uneven lengths.
+            let intensity=charge*(0.48+0.52*sequence.scan)
+            for i in 0..<17 {
+                let t=CGFloat((age*(1.9+Double(i%3)*0.46)+Double(i)*0.618).truncatingRemainder(dividingBy:1))
+                let a=CGFloat(i-8)*0.063
+                let h=z-t*t*(2.2+z)
+                let length=(0.10+0.13*CGFloat(i%4))*(1-t)
+                let color=i%4==0 ? white:ice
+                line(color.opacity(intensity*Double(1-t)),i%3==0 ? 0.045:0.022,a,h,a,h-length)
+            }
+            glow(ice.opacity(charge),0,z,2.4,0.86)
+            for side:CGFloat in [-1,1] {
+                plate(ink(0x151d20),side*0.66,z,0.29,0.22,0.04)
+                line(white,0.08,side*0.71,z,side*0.57,z)
+            }
+            line(ice.opacity(charge*0.67),0.17,-0.62,z,0.62,z)
+            line(white.opacity(charge),0.061,-0.63,z,0.63,z)
+        }
+        if age>=Extraction.release && sequence.discharge<1 {
+            let t=CGFloat(sequence.discharge)
+            let height=headroom*min(1,t*5.4)
+            let bottom=headroom*max(0,(t-0.44)/0.56)
+            let w=1-t
+            // The core leaves first. Outlying filaments trail the pulse.
+            for i in -4...4 {
+                let a=CGFloat(i)*0.12*w
+                let h=max(0,bottom-0.45*CGFloat(abs(i)))
+                line(ice.opacity(0.6*Double(w)),0.045,a,-h,a,-height)
+            }
+            line(ice.opacity(0.26),1.06*w,0,-bottom,0,-height)
+            line(ice.opacity(0.60),0.56*w,0,-bottom,0,-height)
+            line(white,0.27*w,0,-bottom,0,-height)
+            glow(ice.opacity(Double(w)),0,-bottom,3.8,1.8)
+        }
+        let wave=clamp01((age-Extraction.release)/0.54)
+        if wave>0 && wave<1 {
+            let r=CGFloat(1-(1-wave)*(1-wave))
+            ring(ice.opacity((1-wave)*(1-wave)),0.58+r*3.4,-0.06,0.066)
+        }
     }
     func chip() {
         glow(warm,0,-0.54,1.5,2)

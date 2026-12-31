@@ -2,7 +2,7 @@
 // lower deck. The selected power changes only horizontal reach.
 func cliff(_ title:String,_ hint:String,_ map:[String]) -> Room {
     Room(title:title,scope:"Player",law:"Air stride",
-         tip:"Collect the gold to lower the rails. Air stride increases your reach from two tiles to three.",
+         tip:"Collect every crystal on this deck to lower its rails. Air Stride changes your reach from two tiles to three.",
          hint:hint,map:map)
 }
 

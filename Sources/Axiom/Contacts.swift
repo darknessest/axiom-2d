@@ -23,6 +23,9 @@ extension Console {
         clip.start=max(time,motion.end)
         queue=waiting
         motion=clip
+        if decks[index].crystals>0 {
+            signals=signals.filter { $0.end>time } + clip.transfers(index,decks[index].crystals)
+        }
         for impact in clip.contacts(index) {
             playCue(impact.cue,clip.start-time+impact.delay,impact.weight)
         }

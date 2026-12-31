@@ -13,4 +13,8 @@ Open `Axiom.xcodeproj` with Xcode 16 or newer. The game has no external package 
 
 Run `bash Tests/replay.sh` with Swift installed. The five Python solvers in `Tests/` also check that the normal laws alone cannot solve the rooms. Only a version tag or a manual release request starts the macOS workflow.
 
-Drag horizontally to orbit each chamber. Tap the lightning button to change the power, or drag it to the other side. The title fades after arrival. Find the power and optional clue under Field notes in the menu. Swipe diagonally for precise steps. Open the menu for undo and restart. The native iOS build adds industrial effects, a ventilation loop, a chamber chime and four ambient tracks. The menu remembers separate settings for sound and haptics.
+Axiom reopens the last chamber you entered on iOS. Each launch starts the room from its original layout. On the first launch after upgrading an older save, Axiom opens the furthest unlocked room.
+
+In rooms with gold crystals, collect one for every diamond on the exit. In Free Fall, clearing a deck also lowers its amber rails. Crystals and the lightning button work independently. When the exit turns mint, step inside and wait for the scanner to pass. Tap the arrow to continue.
+
+Drag horizontally to orbit the chamber. Free Fall keeps a fixed view so you can swipe down toward a marked landing. Tap the lightning button to change the power, or drag it to the other side. The title fades after arrival. Find the power and optional clue under Field notes in the menu. Swipe diagonally for precise steps. Open the menu for undo and restart. The native iOS build adds industrial effects, a ventilation loop, a chamber chime and four ambient tracks. The menu remembers separate settings for sound and haptics.

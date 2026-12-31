@@ -18,6 +18,8 @@ struct Console:View {
     }
     #endif
     @AppStorage("axiomSolved") var solved = 0
+    @AppStorage("axiomLastRoom") var lastRoom = -1
+    @State private var restored = false
     @AppStorage("axiomMute") var mute = false
     @AppStorage("axiomHaptics") var haptics = true
     @AppStorage("powerOnLeft") var leftDock = false
@@ -33,6 +35,7 @@ struct Console:View {
     @State var orbit = Orbit()
     @State var motion = Motion()
     @State var queue:[Motion] = []
+    @State var signals:[CrystalTransfer] = []
     @State var entry = now()
     @State var blocked:Cell?
     @State var lastBlock = 0.0
@@ -65,12 +68,14 @@ struct Console:View {
     }
     func load(_ i:Int) {
         index = i
+        lastRoom = i
         run = Run(rooms[i])
         history = []
         message = ""
         show(0)
         silenceImpacts()
         queue=[]
+        signals=[]
         motion = Motion()
         orbit = Orbit()
         arrive()
@@ -157,6 +162,7 @@ struct Console:View {
         if let prior=history.popLast() {
             silenceImpacts()
             queue=[]
+            signals=[]
             motion=Motion(states:[run,prior],start:now())
             run=prior
         }
@@ -216,23 +222,24 @@ struct Console:View {
     func layout(_ time:Double,_ size:CGSize) -> some View {
         let current=queue.first(where:{ $0.end>time }) ?? motion
         let victory=done ? max(0,time-motion.end):0
-        let amount=eased((victory-0.32)/0.68)
+        let extraction=Extraction(age:victory)
+        let amount=extraction.next
         let bottom=size.height/2-56
         let width=size.width-40
         let opening=panel>0
         let phase=eased((time-panelChange)/(opening ? 0.34:0.23))
         let cover=opening ? phase : (previousPanel>0 ? 1-phase:0)
         return ZStack {
-            Observatory(time:time,index:index,angle:orbit.angle(time),surge:sin(clamp01(victory/1.35)*Double.pi))
-            Chamber(index:index,run:run,motion:current,angle:orbit.angle(time),time:time,entry:entry,
+            Observatory(time:time,index:index,angle:orbit.angle(time),surge:sin(extraction.discharge*Double.pi))
+            Chamber(index:index,run:run,motion:current,signals:signals,angle:orbit.angle(time),time:time,entry:entry,
                     victory:victory,flash:message.isEmpty || blocked == nil ? 0:1-clamp01((time-lastBlock)/0.78),
                     blocked:blocked,action:travel,changeReach:toggle,turn:turn,step:{ move(isCliff(index) ? $0:orbit.direction($0)) }) {
                 ifTitle(time,size)
-            }.allowsHitTesting(!opening)
+            }.allowsHitTesting(!opening && !done)
             roundKey("Chambers",{show(1)}).opacity(1-cover)
                 .offset(x:42-size.width/2,y:36-size.height/2)
-            power(time,width,0,bottom,max(cover,amount))
-            if victory>0.32 {
+            power(time,width,0,bottom,max(cover,eased(victory/0.23)))
+            if amount>0 {
                 Button(action:{ if index+1==rooms.count { show(2) } else { load(index+1) } }) {
                     ZStack {
                         Circle().fill(ink(0x113b39,0.93))
@@ -266,11 +273,17 @@ struct Console:View {
         }.foregroundColor(paper).buttonStyle(.plain)
         .onDisappear { silenceImpacts() }
         .onAppear {
+            guard !restored else { return }
+            restored=true
+            var progress=solved
             if !expanded {
-                if solved>4 { solved=min(36,solved+4) }
+                if progress>4 {
+                    progress=min(rooms.count,progress+4)
+                    solved=progress
+                }
                 expanded=true
             }
-            arrive()
+            load(resumeRoom(lastRoom,progress))
         }
     }
 }

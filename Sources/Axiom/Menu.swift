@@ -35,6 +35,9 @@ extension Console {
         VStack(alignment:.leading,spacing:19) {
             Text(room.law).font(.title2).bold().foregroundColor(accent)
             Text(room.tip).font(.body)
+            if decks[index].crystals>0 {
+                Text("Each gold crystal fills one diamond on the exit. Collect them all, then enter when it glows mint.")
+            }
             if isCliff(index) {
                 Text("The view stays fixed. Swipe diagonally to walk. Swipe down or tap the mint ring to drop. An amber bolt means change reach.")
             } else {

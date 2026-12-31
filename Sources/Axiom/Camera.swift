@@ -7,9 +7,11 @@ struct FlightDeck {
     var pads:[Cell] = []
     var fields:[(Cell,Cell)] = []
     var lips:[(Cell,Cell)] = []
+    let crystals:Int
     var exit = Cell(0,0)
     init(_ index:Int) {
         let room=rooms[index]
+        crystals=room.cells("+").count
         for y in 0...6 {
             for x in 0...6 {
                 let p = Cell(x,y)
@@ -157,20 +159,14 @@ extension Painter {
         let room=max(1,(camera.floorLimit-y)/u)
         let nominal:CGFloat = isCliff(camera.index) ? 0.62+CGFloat(id)*0.2 : CGFloat(id)*0.45+1.25
         let height=min(nominal,max(0.42,room-1.6))
-        let rim = live ? ice : ink(0xe92c20)
+        // Draw supports from the bottom up. No exposed top caps or
+        // signal colors below the deck, even when seen through a gap.
         if !isCliff(camera.index) && (id==2 || id==4) {
-            let taper:CGFloat=0.27
             let shaft=min(4.5,max(0.6,room-height-0.95))
-            slab(camera.corners(taper),height+0.4,shaft,ink(0x302829),ink(0x201c1f),ink(0x130f12))
-            line(rim.opacity(0.4),0.018,taper,height+0.5,taper,height+shaft+0.28)
+            slab(camera.corners(0.32),height+0.29,shaft,ink(0x1b191d),ink(0x201c1f),ink(0x130f12))
         }
-        slab(camera.corners(0.82),0.38,height,ink(0x1e1d21),ink(0x393e3d),ink(0x161b1c))
-        if id==2 || id==4 {
-            slab(camera.corners(0.78),height+0.38,0.07,rim,rim.opacity(0.7),rim.opacity(0.5))
-            slab(camera.corners(0.6),height+0.45,0.46,ink(0x1a191e),ink(0x302d2e),ink(0x131215))
-            line(rim.opacity(0.33),0.022,0,height+0.9,0,height+1.41)
-            dot(rim,0,height+1.41,0.08,0.08)
-        }
+        let base=camera.corners(0.82)
+        slab(base,0.38,height,ink(0x1e1d21),ink(0x393e3d),ink(0x161b1c))
         slab(camera.corners(0.98),0.10,0.41,ink(0x2b292a),ink(0x535051),ink(0x312d2f))
         slab(camera.corners(0.977),0.03,0.085,ink(0x121114),ink(0x121114),ink(0x121114))
         let border = live ? ink(0x8ddacf):ink(0xb7bbb4)

@@ -226,3 +226,9 @@ func obstruction(_ index:Int,_ state:Run,_ direction:Cell?,_ tap:Cell?) -> Obstr
     }
     return Obstruction(p,"No walking route. Try "+room.law+".")
 }
+
+// Older saves know the unlock frontier but have no last-room selection.
+func resumeRoom(_ saved:Int,_ solved:Int) -> Int {
+    let frontier=min(rooms.count-1,max(0,solved))
+    return (0...frontier).contains(saved) ? saved:frontier
+}

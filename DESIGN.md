@@ -38,7 +38,13 @@ The maintenance robot scans the room with a narrow amber visor. Ordinary steps k
 
 A short push accelerates the crate under load and then lets it coast. A magnet catches it with some speed left. A launch starts with the same impulse regardless of the destination. Each broken panel and each transfer to a second crate reduces the remaining energy. Once a crate leaves the deck it keeps moving sideways as it falls. The impact sounds, haptics and visual effects use the same timeline.
 
-Finishing a room launches a ripple across the deck. An arrow appears at the bottom center to advance. The camera remains in place during the entire sequence.
+Cargo casts a short shadow shaped like its base. The footprint turns with the room while the light stays on the left. The brightness of each case panel changes continuously as it turns.
+
+Gold crystals feed the exit. A pulse from each pickup fills one diamond between the rails. When the diamonds are full and any floor pads are satisfied, the exit turns mint. In Free Fall, collecting every crystal on a deck also releases its amber safety rails. Air Stride works independently.
+
+On the final footfall the exit locks around the robot. A scanner passes from the visor to the boots. A column of light carries the charge up the shaft as a ripple crosses the deck. The camera stays in place. The bottom arrow appears as the rails retract.
+
+The app remembers the last chamber entered, including replays. A fresh launch starts that puzzle from its initial layout. If a previous version saved only unlock progress, the first launch opens the furthest unlocked room.
 
 ## The nine experiments
 

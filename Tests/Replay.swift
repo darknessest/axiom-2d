@@ -3,6 +3,10 @@
     static func main() {
         let answers = Array(CommandLine.arguments.dropFirst())
         precondition(answers.count == rooms.count)
+        precondition(resumeRoom(-1,0)==0 && resumeRoom(-1,8)==8)
+        precondition(resumeRoom(2,8)==2 && resumeRoom(0,8)==0)
+        precondition(resumeRoom(13,8)==8 && resumeRoom(-1,rooms.count)==rooms.count-1)
+        precondition(resumeRoom(rooms.count-1,rooms.count)==rooms.count-1)
         let first = Run(rooms[0])
         let west = Cell(-1,0), east = Cell(1,0), north = Cell(0,-1)
         let south=Cell(0,1)
@@ -148,6 +152,12 @@
                 }
             }
         }
+        let scan=Extraction(age:Extraction.lock)
+        precondition(scan.rails==1 && scan.scan==0 && scan.next==0)
+        let discharge=Extraction(age:Extraction.release)
+        precondition(discharge.scan==1 && discharge.discharge==0 && discharge.next==0)
+        let ready=Extraction(age:1.6)
+        precondition(ready.rails==0 && ready.discharge==1 && ready.next==1 && ready.focus==0)
         // Check every exposed floor edge in every room with the power off.
         for i in rooms.indices {
             let r=rooms[i]
@@ -183,6 +193,7 @@
         for i in rooms.indices {
             let r = rooms[i]
             var state = Run(r)
+            var routeStates=[state]
             for key in answers[i] {
                 precondition(!state.won(r))
                 // Check all four choices along each solution, including failed moves.
@@ -203,8 +214,20 @@
                     precondition(Set(next.cubes).count == next.cubes.count)
                     state = next
                 }
+                routeStates.append(state)
             }
             precondition(state.won(r),r.title)
+            let final=Motion(states:routeStates,start:0,duration:0.34)
+            let count=r.cells("+").count
+            let signals=final.transfers(i,count)
+            precondition(signals.count==count)
+            for (slot,signal) in signals.enumerated() {
+                precondition(signal.slot==slot && r.tile(signal.source)=="+")
+                precondition(signal.start>0 && signal.start<final.end)
+            }
+            let cues=final.contacts(i).suffix(2)
+            precondition(cues.first?.cue == .clamp && cues.first?.delay == final.end+Extraction.lock)
+            precondition(cues.last?.cue == .shield && cues.last?.delay == final.end+Extraction.release)
             print("Passed " + r.title)
         }
     }
