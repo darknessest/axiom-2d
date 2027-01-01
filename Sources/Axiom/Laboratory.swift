@@ -20,7 +20,11 @@ private let fieldNotes=[
 
 extension Experiment {
     var instruction:String {
-        if won { return act==3 ? "Tap to revisit the experiments":"Tap to descend" }
+        if won {
+            if phase<3 { return finger==nil ? "":"Lift to continue" }
+            return act==3 ? "Tap to revisit the experiments":"Tap to descend"
+        }
+        if let anomaly { return anomaly.instruction }
         switch act {
         case 0:
             if finger != nil && bell.charge>0.96 { return "Release to break the glass" }
@@ -41,7 +45,9 @@ extension Experiment {
 struct Laboratory:View {
     let openChambers:()->Void
     @AppStorage("liveObservation") var saved=0
-    @AppStorage("liveFindings") var findings=0
+    @AppStorage("liveFindings") var legacy=0
+    @AppStorage("lawsObserved") var findings = -1
+    @AppStorage("lawCheckpoint") var savedPhase = -1
     @AppStorage("axiomMute") var mute=false
     @AppStorage("axiomHaptics") var haptics=true
     @State private var motor=LabClock()
@@ -62,11 +68,12 @@ struct Laboratory:View {
         Feedback.shared.play(cue,after:0,strength:strength,sound:!mute,touch:haptics)
         #endif
     }
-    private func begin(_ i:Int,_ descent:Bool=false) {
+    private func begin(_ i:Int,_ stage:Int=0,_ descent:Bool=false) {
         tracking=false
-        motor.start(i)
+        motor.start(i,stage)
         motor.descending=descent
         saved=i
+        savedPhase=stage
         paused=false
         audio(i)
         #if os(iOS)
@@ -89,6 +96,36 @@ struct Laboratory:View {
             }.frame(width:44,height:44)
         }.accessibilityLabel(label)
     }
+    private func chapter(_ i:Int,_ s:Experiment,_ width:CGFloat) -> some View {
+        let record=Record(mask:max(0,findings))
+        let diameter=min(46,width/6.7)
+        return HStack(spacing:0) {
+            Button(action:{begin(i,record.next(i))}) {
+                Text(names[i]).font(.system(size:20,weight:.semibold))
+                    .foregroundColor(i==s.act ? warm:paper)
+                    .lineLimit(1).minimumScaleFactor(0.65)
+                    .frame(maxWidth:.infinity,alignment:.leading).frame(height:48)
+                    .contentShape(Rectangle())
+            }
+            ForEach(0..<4,id:\.self) { j in
+                Button(action:{ if record.accessible(i,j) { begin(i,j) } }) {
+                    ZStack {
+                        if i==s.act && s.phase==j {
+                            Circle().stroke(warm,lineWidth:1.2).frame(width:diameter-6,height:diameter-6)
+                        }
+                        if record.accessible(i,j) {
+                            Text(digits(j+1)).font(mono(14))
+                                .foregroundColor(record.complete(i,j) ? ice:paper)
+                        } else {
+                            Circle().fill(muted.opacity(0.36)).frame(width:5,height:5)
+                        }
+                    }.frame(width:diameter,height:48).contentShape(Rectangle())
+                }.disabled(!record.accessible(i,j))
+                 .accessibilityLabel(names[i]+" "+digits(j+1))
+            }
+        }
+    }
+
     private func sheet(_ s:Experiment,_ size:CGSize,_ time:Double) -> some View {
         let w=min(400,size.width-50)
         let a=eased((time-openTime)/0.28)
@@ -98,7 +135,7 @@ struct Laboratory:View {
                 HStack {
                     tool("Close","Resume",{suspend(false)})
                     Spacer()
-                    tool("Reset","Restart experiment",{begin(s.act)})
+                    tool("Reset","Restart stage",{begin(s.act,s.phase)})
                     #if os(iOS)
                     tool(mute ? "Muted":"Sound","Sound",{mute.toggle();audio(s.act)})
                     tool("Haptics","Haptics",{haptics.toggle();sound(.step,0.7)}).opacity(haptics ? 1:0.38)
@@ -106,21 +143,11 @@ struct Laboratory:View {
                 }
                 ScrollView {
                     VStack(alignment:.leading,spacing:15) {
-                        Text("FIELD NOTES").font(mono(12)).foregroundColor(warm)
-                        Text(fieldNotes[s.act]).font(.body).fixedSize(horizontal:false,vertical:true)
+                        Text("FIELD NOTES     /     "+digits(s.phase+1)+" OF 04").font(mono(12)).foregroundColor(warm)
+                        Text(s.anomaly?.note ?? fieldNotes[s.act]).font(.body).fixedSize(horizontal:false,vertical:true)
                             .padding(.bottom,10)
                         ForEach(0..<4,id:\.self) { i in
-                            Button(action:{begin(i)}) {
-                                HStack(spacing:14) {
-                                    Text(digits(i+1)).font(mono(14)).foregroundColor(i==s.act ? warm:muted)
-                                    Text(names[i]).font(.system(size:23,weight:.semibold))
-                                    Spacer()
-                                    if (findings & (1<<i)) != 0 || (s.won && i==s.act) {
-                                        Circle().fill(ice).frame(width:7,height:7)
-                                    }
-                                    Glyph(shape:"Next")
-                                }.frame(height:48).contentShape(Rectangle())
-                            }
+                            chapter(i,s,w)
                             Rectangle().fill(paper.opacity(0.14)).frame(height:1)
                         }
                         Button(action:openChambers) {
@@ -144,8 +171,15 @@ struct Laboratory:View {
             let dx=CGFloat(sin(t*100)*tremor*2.7)
             let dy=CGFloat(cos(t*88)*tremor*2.1)
             let drop=motor.descending ? 1-CGFloat(eased(t/0.85)):0
-            let p=Painter(ctx:context,u:scale,x:area.width/2+dx,y:area.height/2+dy+drop*area.height*0.34)
+            let crossing=s.phase<3 && s.finale>0 && s.finger==nil
+            let beyond=crossing ? eased((s.finale-1.42)/0.70):0
+            let arrival=s.phase>0 ? 1-eased(t/0.72):0
+            var p=Painter(ctx:context,u:scale,x:area.width/2+dx,y:area.height/2+dy+drop*area.height*0.34)
             p.vault(s.act,t,s.energy,max(260,area.height/scale/2),area.width/scale/2)
+            p.u *= CGFloat(1+0.65*beyond-0.21*arrival)
+            if let anomaly=s.anomaly {
+                anomaly.draw(p)
+            } else {
             switch s.act {
             case 0:
                 let dates=s.bell.breaks.map { $0<0 ? -1:t-$0 }
@@ -153,6 +187,17 @@ struct Laboratory:View {
             case 1:s.swarm.draw(p,t)
             case 2:p.eclipse(s.orrery,t,s.finale)
             default:p.capsule(s.drive,t,s.finale)
+            }
+            }
+            if arrival+beyond>0 {
+                let fade=max(arrival,beyond)
+                context.fill(Path(CGRect(origin:.zero,size:area)),with:.color(night.opacity(fade)))
+                let outline=CGFloat(1-fade)
+                let aperture=Painter(ctx:context,u:scale,x:area.width/2,y:area.height/2)
+                for i in 0...2 {
+                    let r=CGFloat(13+i*5)+280*outline*outline
+                    aperture.circleLine(ice.opacity(fade*0.46),0,0,r,1)
+                }
             }
             if drop>0 {
                 context.fill(Path(CGRect(origin:.zero,size:area)),with:.color(night.opacity(Double(drop))))
@@ -177,28 +222,32 @@ struct Laboratory:View {
         let lift=CGFloat(eased(s.age/0.55))
         let appeared=s.finger != nil || s.released>=0
         let titleAlpha=appeared ? 1-eased((s.age-s.firstTouch)/0.38):1.0
+        let chapterTag=digits(s.act+1)+"   /   "+laws[s.act].uppercased()+"   ·   "+digits(s.phase+1)
+        let heading=(s.anomaly?.title ?? names[s.act]).uppercased()
+        let titleWidth=wide ? min(214,w*0.32):(portrait ? w-36:w-114)
+        let fontSize=min(portrait ? CGFloat(38):22,titleWidth/(CGFloat(heading.count)*0.75))
         let top=portrait ? max(70,h*0.126):CGFloat(39)
         let y=wide ? h-32 : h-max(39,h*0.094)
         let hint=s.instruction
         return ZStack {
             if !s.won {
                 VStack(spacing:6) {
-                    Text(digits(s.act+1)+"    /    "+laws[s.act].uppercased()).font(mono(portrait ? 12:10)).foregroundColor(ink(0xffcf9f))
-                    Text(names[s.act].uppercased()).font(.system(size:portrait ? 38:22,weight:.heavy))
+                    Text(chapterTag).font(mono(portrait ? 12:(wide ? 9:10))).foregroundColor(ink(0xffcf9f))
+                    Text(heading).font(.system(size:fontSize,weight:.heavy))
                         .lineLimit(1).minimumScaleFactor(0.56)
-                }.frame(width:wide ? 136:w-114)
-                    .position(x:wide ? w-83:w/2,y:top+(1-lift)*12)
+                }.frame(width:titleWidth)
+                    .position(x:wide ? w-titleWidth/2-12:w/2,y:top+(1-lift)*12)
                     .opacity(Double(lift)*titleAlpha)
             } else {
                 VStack(spacing:6) {
                     Text(laws[s.act].uppercased()).font(mono(12)).foregroundColor(ice)
-                    Text(revelations[s.act]).font(.system(size:portrait ? 22:16,weight:.bold))
+                    Text(s.anomaly?.discovery ?? revelations[s.act]).font(.system(size:portrait ? 22:16,weight:.bold))
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.67)
                 }.frame(width:wide ? 155:w-110).position(x:wide ? w-88:w/2,y:top)
                     .opacity(eased((s.finale-0.18)/0.58))
             }
             VStack(spacing:10) {
-                if !wide {
+                if !wide && !hint.isEmpty {
                     Path { p in
                         p.addEllipse(in:CGRect(x:6,y:6,width:10,height:10))
                         let r=CGFloat(7+3*sin(s.age*3))
@@ -235,7 +284,9 @@ struct Laboratory:View {
                         }
                         motor.scene.lift()
                         if !tracking && motor.scene.finale>=1.15 {
-                            if s.act==3 { suspend(true) } else { begin(s.act+1,true) }
+                            if s.phase<3 { begin(s.act,s.phase+1) }
+                            else if s.act==3 { suspend(true) }
+                            else { begin(s.act+1,0,true) }
                         }
                         tracking=false
                     })
@@ -245,7 +296,16 @@ struct Laboratory:View {
                 .position(x:39,y:36).opacity(paused ? 0:1).allowsHitTesting(!paused)
             if s.won {
                 Color.clear.frame(width:1,height:1).allowsHitTesting(false)
-                    .onAppear { findings |= 1<<s.act }
+                    .onAppear {
+                        findings=max(findings,0) | (1<<(4*s.act+s.phase))
+                        if s.phase<3 { savedPhase=s.phase+1 }
+                    }
+                if s.phase<3 && s.finale>=2.12 && !paused && !tracking {
+                    Color.clear.frame(width:1,height:1).allowsHitTesting(false)
+                        .onAppear {
+                            if motor.scene.won && motor.scene.phase==s.phase { begin(s.act,s.phase+1) }
+                        }
+                }
             }
             if paused { sheet(s,size,time) }
         }.frame(width:size.width,height:size.height)
@@ -270,7 +330,15 @@ struct Laboratory:View {
             }
         }.foregroundColor(paper).buttonStyle(.plain)
         .onAppear {
-            if !active { active=true; begin(min(3,max(0,saved))) }
+            if !active {
+                active=true
+                let mask=findings<0 ? Record.migrate(legacy):findings
+                findings=mask
+                let i=min(3,max(0,saved))
+                let record=Record(mask:mask)
+                let resume=(0...3).contains(savedPhase) && record.accessible(i,savedPhase)
+                begin(i,resume ? savedPhase:record.next(i))
+            }
         }
         .onDisappear {
             #if os(iOS)

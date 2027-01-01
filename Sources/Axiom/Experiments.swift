@@ -114,6 +114,13 @@ struct TouchPoint {
 
 struct Experiment {
     let act:Int
+    let phase:Int
+    var anomaly:(any Anomaly)?
+    init(act:Int,phase:Int=0) {
+        self.act=act
+        self.phase=phase
+        anomaly=aftermath(act,phase)
+    }
     var bell=Bell()
     var orrery=Orrery()
     var drive=Drive()
@@ -125,6 +132,7 @@ struct Experiment {
     var finale:Double { won ? age-completed : -1 }
     var energy:Double {
         if won { return 1 }
+        if let anomaly { return clamp01(anomaly.energy) }
         switch act {
         case 0:return bell.charge
         case 1:return swarm.energy
@@ -135,6 +143,7 @@ struct Experiment {
     mutating func touch(_ p:TouchPoint) {
         guard !won else { return }
         if firstTouch<0 { firstTouch=age }
+        if phase>0 { finger=p; anomaly?.touch(p); return }
         if finger==nil {
             if act==2 { orrery.grip(p.x,p.y) }
             if act==3 { drive.grip(p.y) }
@@ -143,6 +152,7 @@ struct Experiment {
         if act==3 { drive.pull(p.y) }
     }
     mutating func lift() {
+        if finger != nil && !won { anomaly?.lift() }
         finger=nil
         orrery.held = -1
         released=age
@@ -151,6 +161,15 @@ struct Experiment {
         age+=dt
         var cue:Cue?
         let down=finger != nil && !won
+        if phase>0 {
+            guard !won else { return nil }
+            cue=anomaly?.step(dt)
+            if anomaly?.won==true {
+                completed=age
+                return cue ?? .clamp
+            }
+            return cue
+        }
         var complete=false
         switch act {
         case 0:
@@ -183,8 +202,8 @@ final class LabClock {
     var scene=Experiment(act:0)
     var descending=false
     var last=0.0, remainder=0.0
-    func start(_ act:Int) {
-        scene=Experiment(act:act)
+    func start(_ act:Int,_ phase:Int=0) {
+        scene=Experiment(act:act,phase:phase)
         last=0
         remainder=0
     }

@@ -2,6 +2,10 @@
 @main struct Replay {
     static func main() {
         Machines.run()
+        FractureChecks.run()
+        SingularityChecks.run()
+        ParadoxChecks.run()
+        InversionChecks.run()
         let answers = Array(CommandLine.arguments.dropFirst())
         precondition(answers.count == rooms.count)
         precondition(resumeRoom(-1,0)==0 && resumeRoom(-1,8)==8)

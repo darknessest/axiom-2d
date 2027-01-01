@@ -4,9 +4,11 @@ A one-finger physics game for iPhone and iPad. Four machines hang in a vertical 
 
 ## Live experiments
 
-Start with **The Bell**. Hold anywhere while the pendulum swings. Watch the core heat up and the glass stiffen. Lift your finger to let the hammer strike. After a discovery, tap to descend.
+Each of the four machines has four stages. Start with **The Bell**. Hold anywhere while the pendulum swings. Watch the core heat up and the glass stiffen. Lift your finger to let the hammer strike. Now try to put the glass back together while the hammer keeps moving.
 
-Use the upper-left menu for field notes, restart, or to visit any of the four machines. A mint light marks each discovery. **Original chambers** opens the earlier 36-room campaign. Choose **Live experiments** in its menu to come back. Each mode remembers its place separately on iOS.
+A discovery carries you into the next stage once you lift your finger. After the fourth stage, tap to descend. The upper-left menu pauses time. Tap a machine name to pick up the first unfinished stage, or choose a number to revisit a specific stage. A mint number marks a discovery. On iOS, the game remembers the stage you opened. Discoveries from v0.9.0 unlock the second stage of their respective machines.
+
+**Original chambers** opens the earlier 36-room campaign. Choose **Live experiments** in its menu to come back. Each mode remembers its place separately on iOS.
 
 ## Install with LiveContainer
 
@@ -25,7 +27,7 @@ Open `Axiom.xcodeproj` with Xcode 16 or newer. The game has no external package 
 
 ## Checks
 
-Run `bash Tests/replay.sh` with Swift installed to exercise all four machines and replay all 36 original solutions. The five Python solvers in `Tests/` also check that neither fixed setting can solve a room. Run `python3 Tests/audit.py` to measure how often a random sequence of safe actions reaches the exit. Only a version tag or a manual release request starts the macOS workflow.
+Run `bash Tests/replay.sh` with Swift installed to check solutions and failed attempts across 16 stages and replay all 36 original solutions. The five Python solvers in `Tests/` also check that neither fixed setting can solve a room. Run `python3 Tests/audit.py` to measure how often a random sequence of safe actions reaches the exit. Only a version tag or a manual release request starts the macOS workflow.
 
 ## Original chambers
 

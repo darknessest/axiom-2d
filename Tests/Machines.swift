@@ -2,6 +2,21 @@
 struct Machines {
     static func run() {
         let dt=1.0/120
+        let migrated=Record(mask:Record.migrate(13))
+        precondition(migrated.next(0)==1 && migrated.next(1)==0 && migrated.next(3)==1)
+        precondition(migrated.accessible(0,1) && !migrated.accessible(0,2))
+        for act in 0...3 {
+            for phase in 1...3 {
+                let m=LabClock()
+                m.start(act,phase)
+                precondition(m.scene.anomaly != nil && m.scene.phase==phase)
+                _=m.advance(1.0)
+                _=m.advance(1.5)
+                precondition(!m.scene.won && m.scene.age<0.21)
+                m.start(act,phase)
+                precondition(m.scene.age==0 && m.scene.finger==nil)
+            }
+        }
         func wait(_ s:inout Experiment,_ ticks:Int) {
             for _ in 0..<ticks { _=s.step(dt) }
         }

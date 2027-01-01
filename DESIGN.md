@@ -2,7 +2,7 @@
 
 ## Live experiments
 
-The little maintenance robot is a witness. The player supplies an exception to a law of nature, then lets the machine show the consequence. Every instrument works with one finger. Discovery leaves the apparatus running until the player taps to descend.
+The little maintenance robot is a witness. The player supplies an exception to a law of nature, then lets the machine show the consequence. Every instrument works with one finger. The first experiment in each shaft teaches a gesture. The next three explore its consequences. Lift after a discovery to let the machine change. Tap to descend at the end of the shaft.
 
 | Shaft | Ordinary behavior | What your touch changes | What to watch |
 | --- | --- | --- | --- |
@@ -15,16 +15,19 @@ These are invented physics. The pendulum has a small escapement and a governor. 
 
 Each machine advances in steps of 1/120 second. Opening the menu pauses the simulation. Choosing a machine or using restart resets the apparatus. On iOS, the menu shares the campaign's sound and haptic settings. The Cloud preview is silent.
 
-### Further experiments on the drawing board
+### What happens next
 
-These are sketches for a possible second descent. The four machines above are playable.
+**The Bell** asks which way time runs after impact. In Backscatter the shards obey a different clock from the hammer. In Counterstrike the reflection has its own momentum and can strike the original. By The Falling Sky, the crack runs all the way through the city.
 
-* **The missing second — causality.** A train of sparks begins to reverse just before a blast. Your finger draws a crack through a pane that already shattered. Rewind to find a cause that would have thrown the fragments along the paths you saw. An impossible crack makes the future change in front of you.
-* **A room with one side — orientation.** Run a finger around a steel band. Your light comes back underneath your hand. The robot on the other side follows the light. Trace half a circuit, twist the band and retrace your path to bring the two faces together.
-* **Borrowed weight — equivalence.** A tower rests on the blade of a knife. Brush upward along its spine to move its gravitational mass into the crown. Its inertia stays in the base. Tip the whole skyline without pushing it, then catch it by sliding the weight back down.
-* **The second hand — identity.** A casting machine stamps a copy of the object you touch. Every copy shares a single velocity. Drag a feather falling down one shaft to slow a building falling down another. When the feather lands, the stopped building hangs silently above the robot.
-* **The listener — observation.** A demolition wave can only cross parts of the facility outside the circle of your light. Follow the robot with your finger to keep it safe. The path behind it disappears each time you look away.
-* **Return flight — combining laws.** The sealed engine from The Ascent drifts back through Undertow. Its internal mass is now loose shards. You have to collect them inside the travelling hull before you can make a stroke. Every lift cancels recoil but also releases the swarm.
+**Undertow** takes away the floor under gravity. In Accretion three orbits feed a single black hole. In Bent Light the hole can capture light meant for a detector. In The Other Side a spark meets its own image on the horizon. Once the two touch, the image controls the spark.
+
+**Eclipse** gives the player a second hand made of recorded motion. In Second Hand a gesture from the past can pull against the present. In A Broken Second two halves of the explosion run in opposite directions. In The Last Orbit a moon from the past must orbit against the one in the present.
+
+**The Ascent** follows the missing reaction. The Recoil Debt shows where the force went. In Two Insides two hulls cross the same boundary and emerge with different orientations. In The Last Frame the whole skyline winds around the engine. Look closely at the shape of the room when it closes.
+
+### Checkpoints
+
+The field notes hold a more specific clue for the current stage. Restart resets only that stage. Each discovery unlocks the next number for that machine. Choosing a completed machine by name starts it again. A save from the first experiment release keeps each discovery as stage 01.
 
 ## Original chambers
 

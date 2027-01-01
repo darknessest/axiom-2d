@@ -20,11 +20,11 @@ Open `Axiom.xcodeproj`, select the **Axiom** scheme and an iOS 17+ simulator, an
 
 ## Device check
 
-1. Hold anywhere in The Bell. The head should heat up and stripes should appear across both panes. Lift when prompted. Check the glass sounds and haptic impacts, then restart from the upper-left menu and repeat.
-2. In Undertow, drag between the three amber ports. Verify that coasting fragments retain their motion and that filled ports turn mint. Pause and resume while the fragments are moving.
-3. In Eclipse, hold a ring until two moons lock together. Keeping your finger down should leave two clocks coupled. Lift and hold again for the eclipse.
-4. In The Ascent, drag far down and return to the same point without lifting. The capsule should end exactly where it began. Now release after each downward stroke. Check that the upper clamps open and the craft leaves the shaft.
-5. Rotate, restart and relaunch. Check that the last experiment reopens, the discoveries stay recorded and sound and haptic preferences survive. Enter **Original chambers** and choose **Live experiments** to return. The two modes have independent progress.
+1. In The Bell, hold until the hammer heats up and lift. Check the glass sounds and haptic impacts. Rewind just one pane in Backscatter and check that the other stays broken. Restart the stage. Try to collide the two bells in Counterstrike and invert the city in The Falling Sky.
+2. In Undertow, drag between the three amber ports. Pause and resume while fragments are moving. In Accretion, check that the orbits respond to winding direction. Make the beams cross in Bent Light. Check that the spark changes direction after coupling in The Other Side.
+3. In Eclipse, stop two orbits in turn. Use a recorded gesture to pull the sun apart. Run each half of the blast separately. Try two identical orbits before trying opposite directions in The Last Orbit.
+4. In The Ascent, check that returning a stroke without lifting cancels the motion. Lift after each downward stroke, then tear the cables out of their anchors. In Two Insides, check the alignment indicators on both axes. Wind the city around the core in The Last Frame. Tap after the discovery to reopen the menu.
+5. Keep a finger down through a discovery and confirm that the next stage waits for release. Rotate and check that long titles fit. On an upgrade from v0.9.0, check that completed experiments unlock stage 02. Reopen an earlier stage, quit and relaunch. Check that the stage reopens, later stages stay accessible, and sound and haptic preferences survive. Enter **Original chambers** and choose **Live experiments** to return. The two modes have independent progress.
 
 ### Original chambers
 
